@@ -8,7 +8,7 @@ Install uv and FFmpeg and make sure both are on PATH. Everything else needed for
 
     uv run episode.py
 
-This writes RAG_Preview.mp4 and RAG_Preview.srt using free offline speech. FFmpeg with Flite uses RMS and SLT. Windows can fall back to installed English System.Speech voices. For the same typography as the preview, install DejaVu Sans Bold. Arial Bold is a fallback on Windows. No Node.js or Blender installation is needed to render the episode.
+This writes RAG_Adventure.mp4 and RAG_Adventure.srt using free offline speech. FFmpeg with Flite uses RMS and SLT. Windows can fall back to installed English System.Speech voices. For the same typography as the preview, install DejaVu Sans Bold. Arial Bold is a fallback on Windows. No Node.js or Blender installation is needed to render the episode.
 
     uv run episode.py --height 2160 --check
     uv run episode.py --height 1080
@@ -29,7 +29,16 @@ After entering the key locally, run
 
 This requests Achird and Leda from Gemini with the same model configuration as our Astra project. Confirm model availability and billing for your account first. There are 99 spoken takes. The script caches successful requests in voices and pauses between new takes. A quota error can be resumed with the same command once quota is available. Only spoken lines and voice directions are sent. Do not commit keys, caches or recordings.
 
-The final is 3840 × 2160, H.264, 24 fps, with 12 distinct animation poses per second and an AAC dialogue track. Diagrams and text render at export resolution. Existing character sprites and scenic backdrops are scaled from raster art. The separate RAG_Final.srt follows the voice durations, with approximate phrase timing. The video also has open captions. Add the clickable YouTube Subscribe element over the central badge in the final eight seconds. Review the final audio, pronunciation and timing before publication.
+The final is 3840 × 2160, H.264, 24 fps, with motion sampled at 24 fps and an AAC dialogue and effects mix. Diagrams and text render at export resolution. Existing character sprites and scenic backdrops are scaled from raster art. The separate RAG_Final.srt follows the voice durations, with approximate phrase timing. The video also has open captions. Add the clickable YouTube Subscribe element over the central badge in the final eight seconds. Review the final audio, pronunciation and timing before publication.
+
+## Adventure cut
+
+The episode opens at the ticket counter and rewinds to the chatbot answer. The first Flite draft of this edit runs about 9:05 including the eight-second end screen. All 99 takes are keyed separately. Keep your existing voices directory if updating a previous build. Rewritten lines will need new takes.
+
+- In episode.py, special() controls the character shots, the cut dictionary selects reaction shots, and scene() draws the worked examples. Times are relative to each take. The quiz pauses follow the wording in dialogue.txt. If the questions change, update the pause tests as well.
+- subtitles.py splits speech into short phrases and searches for quiet frames near the expected breaks. The embedded text and SRT use the same breakpoints. The timings are estimates.
+- The four new backdrops in art/world4–7 are AI-generated. The ticket counter, cloud route, library aisle and night market are fictional. The isolated effect reel art/foley.wav was made with Sound. Only a few short cues are mixed underneath the voices.
+- Optional Blender source for the airship, handbook and ramen is in props.py. From the project root run `blender -b -P props.py` and export the transparent PNGs to their matching WebP filenames at quality 96. The rendered assets are included.
 
 ## Editing
 

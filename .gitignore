@@ -12,3 +12,7 @@ __pycache__/
 
 RAG_*.srt
 art/ember*.png
+!art/foley.wav
+art/ship.png
+art/book.png
+art/bowl.png
