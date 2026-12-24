@@ -1,0 +1,11 @@
+environment/
+.env
+.env.*
+!.env.example
+voices/
+.episode/
+*.mp4
+*.wav
+__pycache__/
+.venv/
+*.blend1
