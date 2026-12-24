@@ -9,3 +9,6 @@ voices/
 __pycache__/
 .venv/
 *.blend1
+
+RAG_*.srt
+art/ember*.png
