@@ -13,8 +13,13 @@ for region in [(170,177,222,209),(258,177,310,209),(221,209,259,231)]:
     a[m,:3]=[48,38,66]
     robot.paste(Image.fromarray(a),region)
 
-def zeno(mood,level,blink):
+@lru_cache(8)
+def arm(step):
+    return Image.open(f'turn/reach{84-step}.webp').convert('RGBA').crop((65,267,179,380))
+
+def zeno(mood,level,blink,reach=0):
     im=robot.copy()
+    if reach:im.paste(arm(reach),(65,267))
     d=ImageDraw.Draw(im)
     def stroke(points,col,w):
         d.line(points,col,w,joint='curve')
@@ -100,8 +105,8 @@ def obscure(mood,level,blink):
     return im
 
 @lru_cache(52)
-def sprite(side,mood,level,blink,size):
-    im=(obscure if side=='O' else zeno)(mood,level,blink)
-    if side=='Z' and mood in 'QWD':
+def sprite(side,mood,level,blink,size,reach=0):
+    im=obscure(mood,level,blink) if side=='O' else zeno(mood,level,blink,reach)
+    if side=='Z' and not reach and mood in 'QWD':
         im=im.rotate({'Q':-9,'W':6,'D':-4}[mood],Image.Resampling.BICUBIC)
     return im.resize(size,Image.Resampling.LANCZOS)

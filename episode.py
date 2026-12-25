@@ -103,7 +103,7 @@ print('end',f/fps)
 if args.time: sys.exit()
 mix=np.zeros(f*N,dtype=np.float32)
 from subtitles import write
-name='RAG_Final' if final else 'RAG_Adventure'
+name='RAG_Final' if final else 'RAG_Journey'
 captions=write(name+'.srt',scenes,fps,clips,N)
 for *_,lines in scenes:
     for at,*_ in lines:
@@ -133,11 +133,8 @@ white='#ffffff'
 night='#1c183e'
 muted='#aea1db'
 @lru_cache(None)
-def font(size):
-    for path in ['DejaVuSans-Bold.ttf','C:/Windows/Fonts/arialbd.ttf','/System/Library/Fonts/Supplemental/Arial Bold.ttf']:
-        try: return ImageFont.truetype(path,px(size))
-        except OSError: pass
-    raise RuntimeError('Install DejaVu Sans Bold')
+def font(size,family='Nunito'):
+    return ImageFont.truetype(f'fonts/{family}_700Bold.ttf',px(size))
 def label(x,y,s,size,c=white,anchor='mm'):
     d.text(xy(x,y),s,font=font(size),fill=c,anchor=anchor)
 def box(x,y,w,h,c,r=0):
@@ -230,6 +227,27 @@ def dragon(i,w):
 def ember(x,y,w,t):
     im=dragon(round(4+4*sin(t*1.52)),w)
     frame.paste(im,xy(x-w/2,y-w/2+4*sin(t*3)),im)
+@lru_cache(24)
+def step_image(i,w,right):
+    im=Image.open(f'art/steps/{i:02}.webp').convert('RGBA').resize(xy(w,w),Image.Resampling.LANCZOS)
+    return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if right else im
+
+def arrive(x,y,w,age,seconds=1.55,right=True):
+    # Stride phase follows distance travelled. Settle on both feet before turning.
+    start=1280+.44*w if right else -.44*w
+    distance=abs(x-start)
+    u=max(0,min(age/seconds,1))
+    travel=(u if u<.85 else .85+(u-.85)*(1-(u-.85)/.30))/.925
+    cx=start+(x-start)*travel
+    oval(cx,y+.428*w,.248*w,.025*w,'#29203f')
+    if age>seconds+.33:
+        t=age-seconds-.33
+        ember(x,y-4*sin(3*(.56 if right else -.56)),w,t+(.56 if right else -.56))
+        return
+    i=round(travel*20*max(1,round(distance/(.52*w))))%20 if u<1 else 20+round(6*(age-seconds)/.33)
+    im=step_image(i,w,right)
+    frame.paste(im,xy(cx-w/2,y-w/2),im)
+
 def chip(x,y,s,c=teal,sz=16):
     w=font(sz).getlength(s)/scale+34
     box(x-w/2,y-17,w,34,c,17)
@@ -290,7 +308,7 @@ def scene(k,j,u,t,current):
     beats=len(scenes[current][4])
     for ix in range(beats):
         box(640-9*beats+ix*18,498,12,4,teal if ix<=j else tile,2)
-    def head(txt):label(640,165,txt,19,pale)
+    def head(txt):label(640,165,txt,21,pale)
     def foot(txt,c=teal):chip(640,470,txt,c,18)
     if k=='gate':
         head('CLOUDLINE     /     FICTIONAL SKY FERRY')
@@ -374,7 +392,7 @@ def scene(k,j,u,t,current):
         oval(542+10*loop(t*.32),243+130*loop(t*.32),6,6,white)
         item('bowl',820,318,144)
         chip(839,400,'noodles',pink)
-        foot('Text   →   [ 0.24,  -0.81,  0.36,  ... ]' if j==1 else 'Nearby points can have similar meanings')
+        foot('Text becomes [ 0.24,  -0.81,  0.36,  ... ]' if j==1 else 'Nearby points can have similar meanings')
     elif k=='store':
         head('VECTOR INDEX    /    KEEP THE LINK TO THE TEXT')
         for i,(a,b) in enumerate([('§ 2   Species','0.21    0.65    ...'),('§ 4   Weight','0.18    0.72    ...'),('Menu','0.90   -0.13    ...')]):
@@ -539,9 +557,11 @@ def item(name,x,y,w,angle=0):
     frame.paste(im,xy(x-w/2,y-w/2),im)
 
 def shout(x,y,words,sz=60,c=white,limit=1100):
-    sz=min(sz,int(sz*px(limit)/max(1,font(sz).getlength(words))))
+    family='BarlowCondensed' if words.isupper() else 'Poppins'
+    if family=='BarlowCondensed':sz=round(sz*1.16)
+    sz=min(sz,int(sz*px(limit)/max(1,font(sz,family).getlength(words))))
     for dy,col in [(5,deep),(0,c)]:
-        d.text(xy(x,y+dy),words,font=font(sz),anchor='mm',fill=col,
+        d.text(xy(x,y+dy),words,font=font(sz,family),anchor='mm',fill=col,
                stroke_width=px(max(3,sz*.071)),stroke_fill=deep)
 
 def burst(x,y,t,c=gold):
@@ -567,20 +587,36 @@ def stamp(x,y,s,c,v,sz=53):
     box(x-w/2,y-sz*.74,w,sz*1.48,c,11)
     label(x,y,s,sz,deep)
 
-def actor(side,x,y,w,fr,who,moods,level,age):
+def actor(side,x,y,w,fr,who,moods,level,age,reach=0):
     m=moods[int(side=='Z')]
     blink=round(fr*12/fps)%(53 if side=='O' else 47)==(32 if side=='O' else 16)
     if side=='Z':y+=9*sin(fr/fps*3)
-    im=sprite(side,m,level if side==who else 0,blink,xy(w,w))
+    im=sprite(side,m,level if side==who else 0,blink,xy(w,w),reach)
     frame.paste(im,xy(x-w/2,y-w/2),im)
     if m in 'QS' and .12<age<1.05 and w<670:
         sx=x+(1 if side=='O' else -1)*w*.239
         shout(sx,max(75,y-w*.30-18*sin(pi*age)),'?' if m=='Q' else '!',43,gold)
 
+    return x-w*(.19+.055*reach/8),y+w*(.212-.09*reach/8)
+
+def gesture(age):
+    return round(8*ease((age+.05)/.34)*(1-ease((age-.72)/.38)))
+
 def titleline(text):
     shout(640,57,text,41,paper,1140)
 
-def passcard(x,y,s,sub,c=gold):
+def passcard(x,y,s,sub,c=gold,a=1):
+    global frame,d
+    if a<1:
+        base=frame
+        frame=Image.new('RGBA',xy(480,230))
+        d=ImageDraw.Draw(frame)
+        passcard(240,115,s,sub,c)
+        card=frame.resize(xy(480*a,230*a),Image.Resampling.BILINEAR)
+        frame=base
+        d=ImageDraw.Draw(frame)
+        frame.paste(card,xy(x-240*a,y-115*a),card)
+        return
     box(x-227,y-94,454,200,deep,21)
     box(x-227,y-102,454,200,paper,21)
     box(x-227,y-102,454,48,c,16)
@@ -621,22 +657,41 @@ cut={
 def special(k,j,u,t,age,who,act):
     q=ease(u*1.6)
     A=spring(age/.48)
+    def conjure(hand,obj,x,y,w):
+        a=ease((age-.13)/.66)
+        hx,hy=hand
+        xx=hx+(x-hx)*a
+        yy=hy+(y-hy)*a-91*sin(pi*a)
+        if 0<a<1:
+            line([hand,(xx,yy)],teal,4)
+            for n in range(6):
+                b=2*pi*n/6+6*a
+                oval(xx+cos(b)*w*.46*a,yy+sin(b)*w*.46*a,5,5,gold)
+        item(obj,xx,yy+5*sin(t*3)*a,w*a,22*(1-a)-8)
+    def project(ox,oy,x,y,title,detail):
+        a=ease(age/.72)
+        tx=ox+(x-ox)*a
+        ty=oy+(y-oy)*a-75*sin(a*pi)
+        if a<1:
+            for i in (-1,1):line([(ox+i*41,oy),(tx+i*201*a,ty)],teal,3)
+        if a>.02:
+            passcard(tx,ty,title,detail,teal,a)
     def pair():
         act('O',222,357,442);act('Z',1055,346,505)
     def fly():
         item('ship',-230+(t*84)%1800,154+18*sin(t*1.6),408)
     if k=='hook':
         if j==0:
-            burst(875,306,t,rose)
+            if age>1.59:burst(875,306,t,rose)
             act('O',326,415,800)
-            ember(889,285,380,t)
-            stamp(894,470,'DENIED!',rose,age-.22,66)
+            arrive(889,285,380,age,1.34)
+            stamp(894,470,'DENIED!',rose,age-1.61,66)
         elif j==1:
-            act('Z',920,375,816)
-            item('book',337,316+625*(1-A),460,-11)
+            hand=act('Z',920,375,816,gesture(age))
+            conjure(hand,'book',337,316,460)
         elif j==2:
-            act('O',371,412,805)
-            passcard(913+640*(1-A),289,'AI CHAT','Sure! Bring him along.',teal)
+            act('O',371,321,630)
+            project(546,505,913,289,'AI CHAT','Sure! Bring him along.')
             if u>.5:shout(912,456,'100% sure?',49,gold)
         elif j==3:
             act('Z',928,400,751)
@@ -660,18 +715,20 @@ def special(k,j,u,t,age,who,act):
             shout(640,172,'CLOUDLINE',57)
         else:
             act('O',266,359,570)
-            passcard(835,303-500*(1-A),'Pets under 10 kg','Source unknown',teal)
+            project(422,524,835,303,'Pets under 10 kg','Source unknown')
             if u>.58:stamp(835,466,'UNVERIFIED',rose,(u-.58)*4,38)
     elif j in cut.get(k,{}):
         h,b,p=cut[k][j]
         left=who=='O'
         x=892 if left else 373
-        act(who,320 if left else 944,406,777 if left else 839)
+        pull=not left and p in ('book','bowl','ship')
+        hand=act(who,320 if left else 944,406,777 if left else 839,gesture(age) if pull else 0)
         if (k,j)==('tags',0):
             confetti(x,240,u)
-        if (k,j)==('rank',1):
+        if (k,j)==('rank',1) and age>1.5:
             burst(x,284,t,pink)
-        if p=='ember':ember(x,277+540*(1-A),308,t)
+        if p=='ember':arrive(x,277,308,age,1.55,left)
+        elif pull:conjure(hand,p,x,276,360)
         elif p in ('book','ship','bowl'):
             item(p,x+(1-A)*(700 if left else -700),276+8*sin(t*3),360,6*sin(t*2))
             if (k,j)==('embed',3):ember(x-182+98*u,378,161,t)
@@ -686,8 +743,8 @@ def special(k,j,u,t,age,who,act):
             shout(462,335,'HANDBOOKS',48)
             if u>.69:stamp(471,462,'3 UPDATED',rose,(u-.69)*6,34)
         else:
-            act('Z',1019,353,521)
-            item('book',463,269+8*sin(2*t),392)
+            hand=act('Z',1019,353,521,gesture(age))
+            conjure(hand,'book',463,269,392)
             shout(457,499,'Only the useful parts',36,gold)
     elif k=='rag' and j<=2:
         titleline('Retrieval-Augmented Generation')
@@ -701,12 +758,12 @@ def special(k,j,u,t,age,who,act):
             label(xx,yy,letter,77,ink);shout(xx,yy+116,word,29)
         shout(x,467,['Find the rule','Question  +  rule','Write the answer'][j],39,[gold,teal,pink][j])
     elif k=='index' and j==4:
-        burst(851,294,t)
+        if age>1.56:burst(851,294,t)
         act('O',307,398,686)
-        ember(861,290,435,t)
-        stamp(856,485,'60 kg?!',rose,age-.14,57)
+        arrive(861,290,435,age,1.32)
+        stamp(856,485,'60 kg?!',rose,age-1.56,57)
     elif k=='embed' and j==2:
-        ember(250,290,325,t);item('bowl',1059,304,340)
+        arrive(250,290,325,age,1.25,False);item('bowl',1059+520*(1-ease(age/.87)),304,340)
         for n in range(8):box(428+55*n,299,26,6,gold,2)
         shout(640,131,'Far apart in meaning',45)
     elif k=='hybrid' and not j:
@@ -717,15 +774,15 @@ def special(k,j,u,t,age,who,act):
     elif k=='answer' and j!=2:
         if j in (0,1):
             titleline('8 kg limit   /   Closed carrier')
-            ember(293,289+512*(1-A),274,t)
-            cabin(642,280+480*(1-spring((age-.22)/.45)),t)
+            arrive(293,289,274,age if not j else 2.8+age,1.55,False)
+            cabin(642,280+480*(1-spring((age-.22)/.45))*(not j),t)
             shout(465,277,'+',73,gold);shout(816,277,'=',71,gold)
             shout(1001,270,'?' if j==0 else '8 kg',90,teal)
             shout(293,446,'6 kg',44);shout(642,446,'2 kg',44)
             if j:confetti(997,208,min(1.4,age*.68));stamp(1009,441,'ALLOWED',teal,age,37)
         elif j==3:
             act('O',305,387,696)
-            ember(968,322,312,t)
+            arrive(968,322,312,age,1.3)
             item('bowl',519+238*q,357-118*sin(pi*q),268)
             shout(831,97,'Just one more thing…',47,gold)
         else:
@@ -745,7 +802,8 @@ def special(k,j,u,t,age,who,act):
             item('bowl',x+159,361+471*(1-A),203)
             stamp(x,492,'PAYMENT ACCEPTED',teal,age,33)
         else:
-            pair();ember(640,373,285,t)
+            arrive(640,373,285,t if k=='recap' else t+3,2.65)
+            pair()
             if k=='bye':shout(640,118,'What would you build?',49,gold)
             elif j==2:
                 confetti(640,151,u)
@@ -765,22 +823,27 @@ def render(index,fr):
     age=(fr-at)/fps
     u=max(0,min(1,(fr-at)/dur))
     level=jaws[at][fr-at] if at<=fr<at+dur else 0
-    bgid=world_id
-    if k=='hook':bgid=['5','5','0','4','0'][j]
-    elif k=='book':bgid='6'
-    elif k=='gate' and not j or k=='hybrid' and not j:bgid='4'
-    elif k=='index' and j==4:bgid='5'
-    elif k=='answer' and j in [3,4]:bgid='5'
-    elif k=='recap' and j>3:bgid='7'
+    settings={'hook':8,'gate':5,'book':6,'rag':15,'origin':1,'index':9,'split':9,
+              'tags':1,'embed':12,'store':13,'query':8,'cosine':12,'hybrid':15,
+              'rank':15,'prompt':11,'answer':8,'missing':10,'danger':14,
+              'train':13,'uses':11,'test':11,'recap':3,'bye':3}
+    bgid=settings[k]
+    if k=='hook':bgid=[8,5,11,4,8][j]
+    if k=='gate' and not j:bgid=8
+    if k=='hybrid' and not j:bgid=4
+    if k=='index' and j==4 or k=='train' and j in (0,2):bgid=5
+    if k=='embed' and j>=2 or k=='danger' and j==1 or k=='answer' and j>=3:bgid=10
+    if k=='query' and j in (2,3):bgid=14
+    if k=='recap' and j>3:bgid=7
     frame=world(bgid).copy()
     d=ImageDraw.Draw(frame)
-    for a in range(18):
+    for a in range(18 if bgid in (1,3,4,8,12,15) else 0):
         x=(a*491+12*t)%1280
         y=539-(a*237+13*t)%490
         r=1+1.1*loop(t*.52+a*.19)
         oval(x,y,r,r,paper if a%2 else aqua)
-    def act(side,x,y,w):
-        actor(side,x,y,w,fr,who,moods,level,age)
+    def act(side,x,y,w,reach=0):
+        return actor(side,x,y,w,fr,who,moods,level,age,reach)
     # Interrupt a long explanation for a close-up or a worked visual.
     cutin=False
     if k=='origin' and j==1 and u<.43:
@@ -821,22 +884,39 @@ def render(index,fr):
         cutin=True
     if not cutin and not special(k,j,u,t,age,who,act):
         titleline(title)
-        scene(k,j,u,t,index)
-        for side,x in zip('OZ',[130,1144]):
-            act(side,x,388,307 if side==who else 255)
+        # Zeno catches a scroll tab and pulls the display out of the right wing.
+        opening=(k,j) in {('index',0),('tags',1),('split',0),('store',1),
+                          ('cosine',1),('rank',0),('prompt',1),('train',1),('test',0)}
+        pull=ease((age+.04)/.69) if opening else 1
+        if pull<1:
+            background=frame.copy()
+            scene(k,j,u,t,index)
+            panel=frame.crop(rect(252,123,778,402))
+            frame=background
+            d=ImageDraw.Draw(frame)
+            edge=1286-256*pull
+            width=round(panel.width*pull)
+            if width:frame.paste(panel.crop((panel.width-width,0,panel.width,panel.height)),xy(edge-width/scale,123))
+            box(edge-width/scale-4,126,9,386,gold,4)
+        else:scene(k,j,u,t,index)
+        act('O',130,388,307 if who=='O' else 255)
+        hand=act('Z',1144+(1-pull)*256,388,307 if who=='Z' else 255,gesture(age) if opening else 0)
+        if opening and age<.83:
+            line([(1030+256*(1-pull),hand[1]),hand],gold,6)
+            oval(*hand,8,8,gold)
         if k in ('split','answer','test') and j==0 and fr>=at+dur:
             stamp(640,464,str(max(1,ceil(2.5-(fr-at-dur)/fps))),gold,1,47)
     if fr>=at:
         choices=captions[at]
         text=next((part for end,part in choices if fr<end),choices[-1][1])
         rows=text.splitlines()
-        w=max(font(32).getlength(r) for r in rows)/scale
+        w=max(font(36).getlength(r) for r in rows)/scale
         y=642 if len(rows)>1 else 648
-        h=22+41*len(rows)
+        h=23+44*len(rows)
         box(640-w/2-25,y-h/2,w+50,h,deep,17)
         for n,r in enumerate(rows):
-            label(640,y+(n-(len(rows)-1)*.5)*41,r,32,white if who=='O' else '#a6ffea')
-        chip(640,y-h/2-5,'Obscure' if who=='O' else 'Zeno Sensei',gold if who=='O' else teal,16)
+            label(640,y+(n-(len(rows)-1)*.5)*44,r,36,white if who=='O' else '#a6ffea')
+        chip(640,y-h/2-5,'Obscure' if who=='O' else 'Zeno Sensei',gold if who=='O' else teal,18)
     # A diagonal page turn between locations, drawn in the existing scene pause.
     if index and fr-start<5:
         x=1550-370*(fr-start)

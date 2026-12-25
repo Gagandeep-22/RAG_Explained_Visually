@@ -8,7 +8,7 @@ Install uv and FFmpeg and make sure both are on PATH. Everything else needed for
 
     uv run episode.py
 
-This writes RAG_Adventure.mp4 and RAG_Adventure.srt using free offline speech. FFmpeg with Flite uses RMS and SLT. Windows can fall back to installed English System.Speech voices. For the same typography as the preview, install DejaVu Sans Bold. Arial Bold is a fallback on Windows. No Node.js or Blender installation is needed to render the episode.
+This writes RAG_Journey.mp4 and RAG_Journey.srt using free offline speech. FFmpeg with Flite uses RMS and SLT. Windows can fall back to installed English System.Speech voices. Nunito, Poppins and Barlow Condensed ship in fonts/ with their SIL Open Font Licenses. No Node.js or Blender installation is needed to render the episode.
 
     uv run episode.py --height 2160 --check
     uv run episode.py --height 1080
@@ -31,7 +31,13 @@ This requests Achird and Leda from Gemini with the same model configuration as o
 
 The final is 3840 × 2160, H.264, 24 fps, with motion sampled at 24 fps and an AAC dialogue and effects mix. Diagrams and text render at export resolution. Existing character sprites and scenic backdrops are scaled from raster art. The separate RAG_Final.srt follows the voice durations, with approximate phrase timing. The video also has open captions. Add the clickable YouTube Subscribe element over the central badge in the final eight seconds. Review the final audio, pronunciation and timing before publication.
 
-## Adventure cut
+## Journey cut
+
+The Adventure dialogue and voice cache keys are unchanged. The new edit uses larger Nunito captions, Poppins titles and Barlow Condensed for emphatic lettering. Eight additional illustrated backgrounds (art/world8–15) are AI-generated. The settings map in render() and individual line overrides choose the backdrop. The dialogue header carries the original environment number for reference.
+
+Ember enters from the edge with a 20-frame stride and a seven-frame turn. Optional regeneration uses Blender from the project root. Create art/steps first, run `blender -b -t 6 -P walk.py` and convert the numbered PNGs to matching WebP files at quality 95. The WebPs are already included. The arrival times, laptop projections and handbook gestures are in special(). The sliding diagram cues are in render(). Zeno uses arm frames in turn/reach76–83 with the established visor animation.
+
+## Story
 
 The episode opens at the ticket counter and rewinds to the chatbot answer. The first Flite draft of this edit runs about 9:05 including the eight-second end screen. All 99 takes are keyed separately. Keep your existing voices directory if updating a previous build. Rewritten lines will need new takes.
 
@@ -44,7 +50,7 @@ The episode opens at the ticket counter and rewinds to the chatbot answer. The f
 
 - dialogue.txt holds 23 scenes. Each header gives the scene key, title and environment. The first letter on each line identifies the speaker. The next two letters direct Obscure and Zeno respectively. C is calm, Q questioning, S surprised, J joyful, W wry and D concerned. The listener reacts with a slight delay. Keep cue order in sync with scene() in episode.py.
 - performance.py reuses the stabilized Blender artwork from Learn With Obscure's Astra episode. The mouth and eyes are composited separately. speech_motion.py follows speech energy, not phonemes.
-- ember.py builds a new 3D character with Blender 4.3 and renders nine transparent views. Optional regeneration from the project root uses `blender -b -t 6 -P ember.py`. Convert the resulting PNGs to matching WebP filenames at quality 95 before rendering the episode. The ready-to-use views are already in art. The four atmospheric settings are AI-generated background art.
+- ember.py builds a new 3D character with Blender 4.3 and renders nine transparent views. Optional regeneration from the project root uses `blender -b -t 6 -P ember.py`. Convert the resulting PNGs to matching WebP filenames at quality 95 before rendering the episode. The ready-to-use views are already in art. The original four atmospheric settings are AI-generated background art.
 - The search, scores, documents and examples are teaching illustrations, not a live RAG service. A 6 kg drake plus a 2 kg closed carrier qualifies under the current 8 kg rule. Adding the soup fails the weight test. The hypothetical 7 kg update applies tomorrow.
 
 ## Reading and attribution
