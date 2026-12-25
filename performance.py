@@ -4,23 +4,32 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import map_coordinates, maximum_filter
 
-sheet=Image.open('reveal/pose5.webp').convert('RGBA')
-robot=Image.open('turn/zeno_0084.png').convert('RGBA')
+sheet=Image.open('art/cast/student46.webp').convert('RGBA')
+robot=Image.open('art/cast/zeno84.webp').convert('RGBA')
 # Remove only the glowing features. Preserve reflections and blush on the visor.
 for region in [(170,177,222,209),(258,177,310,209),(221,209,259,231)]:
+    region=tuple(2*c for c in region)
     a=np.array(robot.crop(region))
-    m=maximum_filter(a[:,:,0],size=3)>135
+    m=maximum_filter(a[:,:,0],size=5)>125
     a[m,:3]=[48,38,66]
     robot.paste(Image.fromarray(a),region)
 
 @lru_cache(8)
 def arm(step):
-    return Image.open(f'turn/reach{84-step}.webp').convert('RGBA').crop((65,267,179,380))
+    return Image.open(f'art/cast/arm{84-step}.webp').convert('RGBA')
+
+class Visor:
+    """Project the face controls onto the full resolution visor."""
+    def __init__(self,im):self.pen=ImageDraw.Draw(im)
+    def ellipse(self,box,c):self.pen.ellipse(tuple(x*2 for x in box),c)
+    def line(self,pts,c,w,**opts):self.pen.line([(2*x,2*y) for x,y in pts],c,2*w,**opts)
+    def rounded_rectangle(self,box,r,c):self.pen.rounded_rectangle(tuple(x*2 for x in box),r*2,c)
+    def chord(self,box,a,b,c):self.pen.chord(tuple(x*2 for x in box),a,b,c)
 
 def zeno(mood,level,blink,reach=0):
     im=robot.copy()
-    if reach:im.paste(arm(reach),(65,267))
-    d=ImageDraw.Draw(im)
+    if reach:im.paste(arm(reach),(130,534))
+    d=Visor(im)
     def stroke(points,col,w):
         d.line(points,col,w,joint='curve')
         for x,y in (points[0],points[-1]):
@@ -56,57 +65,52 @@ def zeno(mood,level,blink,reach=0):
         if level>=3:d.ellipse((233,top+h-7,247,top+h-2),'#ffaae6')
     return im
 
-@lru_cache(10)
+@lru_cache(18)
 def eyes(mood,blink):
-    # Warp only the original eye areas. Feather the distortion to zero at the edges.
-    patch=np.array(sheet.crop((100,163,300,235)))
+    patch=np.array(sheet.crop((200,326,600,470)))
     y,x=np.indices(patch.shape[:2],dtype=float)
     src=y.copy()
-    for sign,cx,cy in [(-1,65,44),(1,143,40)]:
+    for sign,cx,cy in [(-1,130,88),(1,286,80)]:
         dx=x-cx
         dy=y-cy+dx*.06
-        mask=np.clip(4*(1-(dx/37)**2-(dy/24)**2),0,1)
-        if blink:
-            continue
-        else:
-            stretch={'S':.23,'J':-.16,'D':-.12,'Q':.18*sign,'W':-.24*sign}.get(mood,0)
-            src+=mask*(-stretch*dy+(.17*sign*dx if mood=='D' else 0))
+        mask=np.clip(4*(1-(dx/74)**2-(dy/48)**2),0,1)
+        stretch={'S':.19,'J':-.14,'D':-.12,'Q':.16*sign,'W':-.22*sign}.get(mood,0)
+        if blink:stretch=-.65
+        src+=mask*(-stretch*dy+(.15*sign*dx if mood=='D' else 0))
     arr=np.stack([map_coordinates(a,[src,x],order=1,mode='nearest') for a in patch.transpose(2,0,1)],axis=2)
+    if blink==2:
+        for cx,cy in [(130,88),(286,80)]:
+            dx=x-cx
+            dy=y-cy+dx*.06
+            mask=np.clip((1-(dx/75)**4-(dy/50)**4)*4,0,1)[:,:,None]
+            skin=np.array([245,165,114])+dy[:,:,None]*.31
+            arr[:,:,:3]=np.clip(arr[:,:,:3]*(1-mask)+skin*mask,0,255)
     im=Image.fromarray(arr)
-    if blink:
-        d=ImageDraw.Draw(im)
-        for cx,cy in [(65,44),(143,40)]:
-            for i in range(-37,38):
-                middle=cy-i*.06
-                for j in range(-24,25):
-                    blend=np.clip((1-(i/38)**4-(j/26)**4)*4,0,1)
-                    pt=cx+i,round(middle+j)
-                    skin=np.array([249,171,120])+j*.5
-                    im.putpixel(pt,tuple(np.rint(skin*blend+arr[pt[1],pt[0],:3]*(1-blend)).astype(int))+(255,))
-            d.line([(cx+i,round(cy-i*.06+4*(1-(i/29)**2))) for i in range(-29,30)],'#472731',5)
+    if blink==2:
+        for cx,cy in [(130,88),(286,80)]:
+            ImageDraw.Draw(im).line([(cx+i,round(cy-i*.06+8*(1-(i/58)**2))) for i in range(-58,59)],'#472731',9)
     return im
 
-# A full Blender pose per syllable also changes the curls, clothes and laptop.
-# Anchor to frame 46, aligning the mouth poses by the centre of the moustache.
-seated=sheet.crop((0,0,512,512))
-lip_mask=Image.new('L',(80,48))
-ImageDraw.Draw(lip_mask).ellipse((4,4,75,43),fill=255)
-lip_mask=lip_mask.filter(ImageFilter.GaussianBlur(2))
+lip_mask=Image.new('L',(160,96))
+ImageDraw.Draw(lip_mask).ellipse((7,8,151,87),fill=255)
+lip_mask=lip_mask.filter(ImageFilter.GaussianBlur(4))
+@lru_cache(6)
+def lips(tile):
+    if not tile:return sheet.crop((330,448,490,544))
+    x=10+[0,2,2,4,4,6,6,6][tile]
+    return Image.open(f'art/cast/lip{46+tile}.webp').convert('RGBA').crop((x,8,x+160,104))
 
 def obscure(mood,level,blink):
-    idle=5 if mood in 'DQ' else 6
-    tile=[idle,4,7,1,0][level]
+    tile=[5 if mood in 'DQ' else 6,4,7,1,0][level]
     if mood=='S' and not level:tile=1
-    x,y=512*(tile%3),512*(tile//3)
-    x+=[0,1,1,2,2,3,3,3,3][tile]
-    im=seated.copy()
-    im.paste(sheet.crop((165+x,224+y,245+x,272+y)),(165,224),lip_mask)
-    im.paste(eyes(mood,blink),(100,163))
+    im=sheet.copy()
+    im.paste(lips(tile),(330,448),lip_mask)
+    im.paste(eyes(mood,blink),(200,326))
     return im
 
-@lru_cache(52)
+@lru_cache(24)
 def sprite(side,mood,level,blink,size,reach=0):
     im=obscure(mood,level,blink) if side=='O' else zeno(mood,level,blink,reach)
-    if side=='Z' and not reach and mood in 'QWD':
-        im=im.rotate({'Q':-9,'W':6,'D':-4}[mood],Image.Resampling.BICUBIC)
+    if side=='Z' and mood in 'QWD':
+        im=im.rotate({'Q':-4,'W':3,'D':-2}[mood],Image.Resampling.BICUBIC)
     return im.resize(size,Image.Resampling.LANCZOS)

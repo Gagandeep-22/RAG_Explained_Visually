@@ -103,7 +103,7 @@ print('end',f/fps)
 if args.time: sys.exit()
 mix=np.zeros(f*N,dtype=np.float32)
 from subtitles import write
-name='RAG_Final' if final else 'RAG_Lavender'
+name='RAG_Final' if final else 'RAG_Flight'
 captions=write(name+'.srt',scenes,fps,clips,N)
 for *_,lines in scenes:
     for at,*_ in lines:
@@ -221,15 +221,74 @@ def world(i):
     a.paste(deep,(0,0,WIDTH,HEIGHT),veil.resize(a.size))
     return a
 
-@lru_cache(18)
-def dragon(i,w):
-    return Image.open(f'art/ember{i}.webp').convert('RGBA').resize(xy(w,w),Image.Resampling.LANCZOS)
-def ember(x,y,w,t):
-    im=dragon(round(4+4*sin(t*1.52)),w)
-    frame.paste(im,xy(x-w/2,y-w/2+4*sin(t*3)),im)
+@lru_cache(4)
+def atlas(i):
+    return Image.open(f'art/motion/beat{i}.webp').convert('RGBA')
+
+@lru_cache(36)
+def pose(i,w,mirror):
+    x,y=576*(i%2),576*((i//2)%2)
+    im=atlas(i//4).crop((x,y,x+576,y+576))
+    if mirror:im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    return im.resize(xy(w,w),Image.Resampling.LANCZOS)
+
+@lru_cache(36)
+def contact(w):
+    a,b=xy(w,w*.123)
+    y,x=np.ogrid[-1:1:complex(0,b),-1:1:complex(0,a)]
+    im=Image.new('RGBA',(a,b),'#180f31')
+    im.putalpha(Image.fromarray(np.uint8(112*np.exp(-4*x*x-4*y*y))))
+    return im
+
+def shade(x,y,w):
+    im=contact(round(w))
+    frame.paste(im,xy(x-w/2,y-w*.0615),im)
+
+def ember(x,y,w,t,mirror=False):
+    # Interpolate the two neighboring rendered poses for gentle head movement.
+    phase=(t*10)%24
+    i=int(phase)
+    a=pose(i+16,w,mirror)
+    b=pose((i+1)%24+16,w,mirror)
+    im=Image.blend(a,b,phase-i)
+    frame.paste(im,xy(x-w/2,y-w/2),im)
+
+def swoop(x,y,w,age,right=True,mode='glide',duration=1.6):
+    # The flight eases into a flare. The hop follows a ballistic path.
+    u=max(0,min(1,age/duration))
+    origin=1280+.47*w if right else -.47*w
+    a=1-(1-u)**2 if mode!='hop' else u
+    cx=origin+(x-origin)*a
+    if mode=='drop':
+        cx=x+(origin-x)*.09*(1-u)
+        lift=(y+w*.5)*(1-ease(u))
+    elif mode=='hop':
+        lift=4*u*(1-u)*.44*w
+    else:
+        lift=(1-u)*(y+.48*w)+.13*w*sin(pi*u*2)
+    shade(cx,y+w*.427,w*.81)
+    if u>=1:
+        ember(x,y,w,age-duration,right)
+        return
+    cy=y-lift+sin(age*3*pi)*8*sin(pi*u)
+    # End the last complete beat exactly as the landing turn starts.
+    settle=min(.33,duration*.45)
+    remaining=duration-age
+    if remaining>settle:
+        beats=max(1,round((duration-settle)*1.5))
+        index=round(16*beats*age/(duration-settle))%16
+    else:index=40+round(7*(1-remaining/settle))
+    im=pose(index,w,right)
+    frame.paste(im,xy(cx-w/2,cy-w/2),im)
+
 @lru_cache(24)
 def step_image(i,w,right):
     im=Image.open(f'art/steps/{i:02}.webp').convert('RGBA').resize(xy(w,w),Image.Resampling.LANCZOS)
+    return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if right else im
+
+@lru_cache(8)
+def turn(n,w,right):
+    im=Image.open(f'art/ember{n}.webp').convert('RGBA').resize(xy(w,w),Image.Resampling.LANCZOS)
     return im.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if right else im
 
 def arrive(x,y,w,age,seconds=1.55,right=True):
@@ -239,10 +298,15 @@ def arrive(x,y,w,age,seconds=1.55,right=True):
     u=max(0,min(age/seconds,1))
     travel=(u if u<.85 else .85+(u-.85)*(1-(u-.85)/.30))/.925
     cx=start+(x-start)*travel
-    oval(cx,y+.428*w,.248*w,.025*w,'#594786')
-    if age>seconds+.33:
-        t=age-seconds-.33
-        ember(x,y-4*sin(3*(.56 if right else -.56)),w,t+(.56 if right else -.56))
+    shade(cx,y+.428*w,w*.83)
+    if age>seconds+.33 and age<seconds+.51:
+        n=1+round((age-seconds-.33)/.18*3)
+        im=turn(n,w,right)
+        frame.paste(im,xy(x-w/2,y-w/2),im)
+        return
+    if age>=seconds+.51:
+        t=age-seconds-.51
+        ember(x,y,w,t,right)
         return
     i=round(travel*20*max(1,round(distance/(.52*w))))%20 if u<1 else 20+round(6*(age-seconds)/.33)
     im=step_image(i,w,right)
@@ -558,7 +622,7 @@ def scene(k,j,u,t,current):
 # Shot changes are relative to the take, including after Gemini retiming.
 def spring(v):
     v=min(1,max(0,v))-1
-    return 1+v*v*(2.55*v+1.55)
+    return 1+v*v*(2.18*v+1.18)
 
 @lru_cache(3)
 def prop(name):
@@ -571,7 +635,7 @@ def fixed(name,w):
 def item(name,x,y,w,angle=0):
     if w<5:return
     im=fixed(name,round(w))
-    if angle:im=im.rotate(angle,Image.Resampling.BILINEAR)
+    if angle:im=im.rotate(angle,Image.Resampling.BICUBIC)
     frame.paste(im,xy(x-w/2,y-w/2),im)
 
 def shout(x,y,words,sz=60,c=white,limit=1100):
@@ -608,8 +672,11 @@ def stamp(x,y,s,c,v,sz=53):
 
 def actor(side,x,y,w,fr,who,moods,level,age,reach=0):
     m=moods[int(side=='Z')]
-    blink=round(fr*12/fps)%(53 if side=='O' else 47)==(32 if side=='O' else 16)
-    if side=='Z':y+=9*sin(fr/fps*3)
+    phase=(fr+(41 if side=='O' else 63))%(107 if side=='O' else 97)
+    blink=(1,2,2,1)[phase] if phase<4 else 0
+    floor=y+w*(.438 if side=='O' else .378)
+    if floor<699:shade(x,floor,w*(.9 if side=='O' else .56))
+    if side=='Z':y+=6*sin(fr/fps*2.55)+2*sin(fr/fps*4.3)
     im=sprite(side,m,level if side==who else 0,blink,xy(w,w),reach)
     frame.paste(im,xy(x-w/2,y-w/2),im)
     if m in 'QS' and .12<age<1.05 and w<670:
@@ -707,7 +774,6 @@ def special(k,j,u,t,age,who,act):
         item('ship',-230+(t*84)%1800,154+18*sin(t*1.6),408)
     if k=='hook':
         if j==0:
-            if age>1.59:burst(875,306,t,rose)
             act('O',326,415,800)
             arrive(889,285,380,age,1.34)
             stamp(894,470,'DENIED!',rose,age-1.61,66)
@@ -724,18 +790,17 @@ def special(k,j,u,t,age,who,act):
                 item('ship',264+280*u,273,535)
                 stamp(365,484,'CHATBOT  OK',teal,age,39)
             else:
-                ember(359,279,409,t)
+                swoop(359,279,409,age*(u-.61)/u,False,"drop",.67)
                 stamp(354,476,'EMBER  X',rose,age,44)
         else:
             pair()
             for i,c in enumerate('RAG'):
                 a=spring((age-i*.15)/.43)
                 if a>0:shout(521+i*121,237-430*(1-a),c,145,[gold,teal,pink][i])
-            ember(641,444,217,t)
+            swoop(641,444,217,age,False,"hop",1.32)
     elif k=='gate' and j<2:
         if j==0:
-            fly();pair()
-            ember(640,360,280,t)
+            fly();swoop(640,360,280,age,False,"glide",2.1);pair()
             chip(640,111,'FICTIONAL SKY FERRY',gold,20)
             shout(640,172,'CLOUDLINE',57)
         else:
@@ -752,10 +817,13 @@ def special(k,j,u,t,age,who,act):
             confetti(x,240,u)
         if (k,j)==('rank',1) and age>1.5:
             burst(x,284,t,pink)
-        if p=='ember':arrive(x,277,308,age,1.55,left)
+        if p=='ember':
+            if k=='embed':swoop(x,277,308,age,left,'glide',1.5)
+            elif k=='rank':swoop(x,277,308,age,left,'hop',1.05)
+            else:arrive(x,277,308,age,1.55,left)
         elif pull:conjure(hand,p,x,276,360)
         elif p in ('book','ship','bowl'):
-            item(p,x+(1-A)*(700 if left else -700),276+8*sin(t*3),360,6*sin(t*2))
+            item(p,x+(1-A)*(700 if left else -700),276+4*sin(t*2)-35*sin(pi*A),360,3*sin(t*1.7)+12*(1-A))
             if (k,j)==('embed',3):ember(x-182+98*u,378,161,t)
         else:stamp(x,282,p,rose if p in ('10 kg','PRIVATE','10 ≠ 8') else teal,age,60)
         shout(x,81,h,46,gold,582)
@@ -783,12 +851,11 @@ def special(k,j,u,t,age,who,act):
             label(xx,yy,letter,77,ink);shout(xx,yy+116,word,29)
         shout(x,467,['Find the rule','Question  +  rule','Write the answer'][j],39,[gold,teal,pink][j])
     elif k=='index' and j==4:
-        if age>1.56:burst(851,294,t)
         act('O',307,398,686)
-        arrive(861,290,435,age,1.32)
+        swoop(861,290,435,age,True,'drop',1.15)
         stamp(856,485,'60 kg?!',rose,age-1.56,57)
     elif k=='embed' and j==2:
-        arrive(250,290,325,age,1.25,False);item('bowl',1059+520*(1-ease(age/.87)),304,340)
+        swoop(250,290,325,age,False,'hop',1.05);item('bowl',1059+520*(1-ease(age/.87)),304,340)
         for n in range(8):box(428+55*n,299,26,6,gold,2)
         shout(640,131,'Far apart in meaning',45)
     elif k=='hybrid' and not j:
@@ -807,7 +874,7 @@ def special(k,j,u,t,age,who,act):
             if j:confetti(997,208,min(1.4,age*.68));stamp(1009,441,'ALLOWED',teal,age,37)
         elif j==3:
             act('O',305,387,696)
-            arrive(968,322,312,age,1.3)
+            swoop(968,322,312,age,True,'glide',1.44)
             item('bowl',519+238*q,357-118*sin(pi*q),268)
             shout(831,97,'Just one more thing…',47,gold)
         else:
@@ -823,11 +890,12 @@ def special(k,j,u,t,age,who,act):
         elif k=='recap' and j>=4:
             act(who,979 if who=='Z' else 281,392,702)
             x=388 if who=='Z' else 849
+            shade(x,445,292)
             ember(x,290,363,t)
             item('bowl',x+159,361+471*(1-A),203)
             stamp(x,492,'PAYMENT ACCEPTED',teal,age,33)
         else:
-            arrive(640,373,285,t if k=='recap' else t+3,2.65)
+            swoop(640,373,285,t,False,'glide',2.22) if k=='recap' else arrive(640,373,285,t,2.4)
             pair()
             if k=='bye':shout(640,118,'What would you build?',49,gold)
             elif j==2:
@@ -954,7 +1022,7 @@ def render(index,fr):
         label(651,top-6,speaker,19,white)
     # A diagonal page turn between locations, drawn in the existing scene pause.
     if index and fr-start<5:
-        x=1550-370*(fr-start)
+        x=1690-1820*ease((fr-start)/4)
         for off,col in [(0,paper),(-44,plum),(-108,gold)]:
             poly([(x+off-225,0),(x+off,0),(x+off-245,720),(x+off-470,720)],col)
     return frame

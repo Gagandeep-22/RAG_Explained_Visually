@@ -8,7 +8,7 @@ Install uv and FFmpeg and make sure both are on PATH. Everything else needed for
 
     uv run episode.py
 
-This writes RAG_Lavender.mp4 and RAG_Lavender.srt using free offline speech. FFmpeg with Flite uses RMS and SLT. Windows can fall back to installed English System.Speech voices. Manrope and Space Grotesk ship in fonts/ with their SIL Open Font Licenses. No Node.js or Blender installation is needed to render the episode.
+This writes RAG_Flight.mp4 and RAG_Flight.srt using free offline speech. FFmpeg with Flite uses RMS and SLT. Windows can fall back to installed English System.Speech voices. Manrope and Space Grotesk ship in fonts/ with their SIL Open Font Licenses. No Node.js or Blender installation is needed to render the episode.
 
     uv run episode.py --height 2160 --check
     uv run episode.py --height 1080
@@ -31,13 +31,17 @@ This requests Achird and Leda from Gemini with the same model configuration as o
 
 The final is 3840 × 2160, H.264, 24 fps, with motion sampled at 24 fps and an AAC dialogue and effects mix. Diagrams and text render at export resolution. Existing character sprites and scenic backdrops are scaled from raster art. The separate RAG_Final.srt follows the voice durations, with approximate phrase timing. The video also has open captions. Add the clickable YouTube Subscribe element over the central badge in the final eight seconds. Review the final audio, pronunciation and timing before publication.
 
-## Lavender cut
+## Flight cut
 
-The voice cache and dialogue are unchanged from Journey. Space Grotesk sets the titles and diagrams. Manrope sets the high-contrast speech captions. The animated waveform beside each speaker follows the mouth cues. Dashboard panels are drawn at the selected resolution.
+The voice cache and dialogue are unchanged from Lavender. Space Grotesk sets the titles and diagrams. Manrope sets the high-contrast speech captions. The animated waveform beside each speaker follows the mouth cues. Dashboard panels are drawn at the selected resolution.
 
-The twelve active AI-generated environments share a lavender sci-fi palette. The archive uses world1, the terminal at dusk uses world3, the flight route uses world4 and the checkpoint uses world5. Files world8 through world15 show the departure hall, scanner, ramen café, workstation, embedding space, servers, security gate and search archive. The settings map in render() and individual line overrides select the environments.
+The twelve active AI-generated environments use realistic interiors and lighting with lavender accents. The archive uses world1, the terminal at dusk uses world3, the flight route uses world4 and the checkpoint uses world5. Files world8 through world15 show the departure hall, scanner, ramen café, workstation, embedding space, servers, security gate and search archive. The settings map in render() and individual line overrides select the environments.
 
-Ember enters from the edge with a 20-frame stride and a seven-frame turn. Optional regeneration uses Blender from the project root. Create art/steps first, run `blender -b -t 6 -P walk.py` and convert the numbered PNGs to matching WebP files at quality 95. The WebPs are already included. The arrival times, laptop projections and handbook gestures are in special(). The sliding diagram cues are in render(). Zeno uses arm frames in turn/reach76–83 with the established visor animation.
+Ember enters from the edge with a 20-frame stride and a seven-frame turn. Optional regeneration uses Blender from the project root. Create art/steps first, run `blender -b -t 6 -P walk.py` and convert the numbered PNGs to matching WebP files at quality 95. The WebPs are already included. The arrival times, laptop projections and handbook gestures are in special(). The sliding diagram cues are in render(). Zeno uses the new arm frames in art/cast with the established visor animation.
+
+Ember can also hop, glide and descend. The 48 Blender poses in art/motion cover one wingbeat, breathing and a landing turn. To regenerate them, run `blender -b -t 6 -P flight.py` and pack each group of four consecutive 576-pixel frames into a two-by-two WebP sheet in reading order, starting with beat0.webp. The renderer loads the supplied sheets directly.
+
+The hosts use new Blender renders at 48 samples. Obscure is 1024 px square and Zeno is 960 px square. The original character files stay outside the repo. The optional actors.py export takes the matching Obscure_Astra.blend or Astra_Zeno_Turn.blend and a pre-existing output directory, for example `blender -b Astra_Zeno_Turn.blend -P actors.py -- /tmp/cast`. The exported PNGs are intermediates. The ready-made WebP assets in art/cast include filtered base renders and crops for the mouth and arm poses. Keep the full directory when copying the project.
 
 ## Story
 
@@ -51,7 +55,7 @@ The episode opens at the ticket counter and rewinds to the chatbot answer. The f
 ## Editing
 
 - dialogue.txt holds 23 scenes. Each header gives the scene key, title and environment. The first letter on each line identifies the speaker. The next two letters direct Obscure and Zeno respectively. C is calm, Q questioning, S surprised, J joyful, W wry and D concerned. The listener reacts with a slight delay. Keep cue order in sync with scene() in episode.py.
-- performance.py reuses the stabilized Blender artwork from Learn With Obscure's Astra episode. The mouth and eyes are composited separately. speech_motion.py follows speech energy, not phonemes.
+- performance.py animates fresh renders of the established Blender models from Learn With Obscure's Astra episode. The mouth and eyes are composited separately. speech_motion.py follows speech energy, not phonemes.
 - ember.py builds a new 3D character with Blender 4.3 and renders nine transparent views. Optional regeneration from the project root uses `blender -b -t 6 -P ember.py`. Convert the resulting PNGs to matching WebP filenames at quality 95 before rendering the episode. The ready-to-use views are already in art.
 - The search, scores, documents and examples are teaching illustrations, not a live RAG service. A 6 kg drake plus a 2 kg closed carrier qualifies under the current 8 kg rule. Adding the soup fails the weight test. The hypothetical 7 kg update applies tomorrow.
 
