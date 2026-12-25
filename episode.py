@@ -103,7 +103,7 @@ print('end',f/fps)
 if args.time: sys.exit()
 mix=np.zeros(f*N,dtype=np.float32)
 from subtitles import write
-name='RAG_Final' if final else 'RAG_Journey'
+name='RAG_Final' if final else 'RAG_Lavender'
 captions=write(name+'.srt',scenes,fps,clips,N)
 for *_,lines in scenes:
     for at,*_ in lines:
@@ -124,16 +124,16 @@ for key,_,_,start,lines in scenes:
         if (key,j) in [('hook',3),('embed',3),('recap',5),('rank',1)]:fx(at+2,6.84,7.22,.16)
         if (key,j) in [('rag',0),('rag',1),('rag',2),('answer',1),('test',0),('bye',0)]:fx(at,4.51,5.05,.18)
 wavfile.write(work/'voice.wav',S,(np.tanh(mix*1.25)*31600).astype('int16'))
-ink='#30204d'
-plum='#7641bb'
-pink='#ff82ba'
-gold='#ffcc67'
-aqua='#63e1da'
+ink='#24134f'
+plum='#6631da'
+pink='#f3abff'
+gold='#d8bcff'
+aqua='#9cabff'
 white='#ffffff'
 night='#1c183e'
 muted='#aea1db'
 @lru_cache(None)
-def font(size,family='Nunito'):
+def font(size,family='SpaceGrotesk'):
     return ImageFont.truetype(f'fonts/{family}_700Bold.ttf',px(size))
 def label(x,y,s,size,c=white,anchor='mm'):
     d.text(xy(x,y),s,font=font(size),fill=c,anchor=anchor)
@@ -206,18 +206,18 @@ def wrap(s,width,sz):
     return rows
 
 # The art uses a 1280 x 720 design grid and is drawn at the export resolution.
-deep='#14122e'
-navy='#252142'
-tile='#393461'
-teal='#68f6d2'
+deep='#1c1146'
+navy='#352568'
+tile='#503c88'
+teal='#94eaff'
 rose='#ff879e'
-paper='#fff3d8'
-pale='#cabff0'
+paper='#f8f5ff'
+pale='#dfd6ff'
 @lru_cache(3)
 def world(i):
     a=Image.open(f'art/world{i}.jpg').convert('RGB').resize((WIDTH,HEIGHT),Image.Resampling.LANCZOS)
     veil=Image.new('L',(1,HEIGHT))
-    veil.putdata([round(185*max(0,1-h/130)+190*min(1,max(0,(h-336)/235))) for h in np.arange(HEIGHT)/scale])
+    veil.putdata([round(12+188*max(0,1-h/155)+104*min(1,max(0,(h-412)/270))) for h in np.arange(HEIGHT)/scale])
     a.paste(deep,(0,0,WIDTH,HEIGHT),veil.resize(a.size))
     return a
 
@@ -239,7 +239,7 @@ def arrive(x,y,w,age,seconds=1.55,right=True):
     u=max(0,min(age/seconds,1))
     travel=(u if u<.85 else .85+(u-.85)*(1-(u-.85)/.30))/.925
     cx=start+(x-start)*travel
-    oval(cx,y+.428*w,.248*w,.025*w,'#29203f')
+    oval(cx,y+.428*w,.248*w,.025*w,'#594786')
     if age>seconds+.33:
         t=age-seconds-.33
         ember(x,y-4*sin(3*(.56 if right else -.56)),w,t+(.56 if right else -.56))
@@ -262,15 +262,33 @@ def dash(x,y,a,b,t,c=teal):
     arrow(x,y,a,b,c,3)
     q=t%1
     oval(x+(a-x)*q,y+(b-y)*q,5,5,white)
+# Draw the glass display at export resolution once per build.
+def dashboard():
+    panel=gradient(776,395,(56,33,118),(28,16,72)).convert('RGBA')
+    mask=Image.new('L',panel.size)
+    ImageDraw.Draw(mask).rounded_rectangle(rect(0,0,775,394),px(25),255)
+    panel.putalpha(mask)
+    pen=ImageDraw.Draw(panel)
+    pen.rounded_rectangle(rect(0,0,775,394),px(25),outline='#cbb8ff',width=px(2))
+    for i in range(3):
+        pen.rounded_rectangle(rect(27+i*14,25,8,8),px(4),[pink,gold,teal][i])
+    for i in range(4):
+        pen.line([xy(703+i*10,34),xy(710+i*10,24)],gold,px(3))
+    return panel
+console=dashboard()
+
 def plate(x,y,w,h,c=navy):
-    box(x,y+6,w,h,'#100e28',18)
-    box(x,y,w,h,c,18)
+    if w==770:
+        frame.paste(console,xy(x-3,y-3),console)
+    else:
+        box(x-1,y-1,w+2,h+2,'#8567cd',17)
+        box(x,y,w,h,c,16)
 def sheet(x,y,w,c=paper):
     # centre x,y
     h=w*1.17
     box(x-w/2-5,y-h/2+6,w,h,'#76639b',6)
     box(x-w/2,y-h/2,w,h,c,6)
-    poly([(x+w*.26,y-h*.5),(x+w*.5,y-h*.29),(x+w*.26,y-h*.29)],'#e2b976')
+    poly([(x+w*.26,y-h*.5),(x+w*.5,y-h*.29),(x+w*.26,y-h*.29)],'#ad8aff')
     for n in range(5):
         box(x-w*.34,y-h*.19+n*.127*h,(.47 if n in [1,4] else .68)*w,w*.054,ink,2)
 def soup(x,y,w,t):
@@ -557,12 +575,12 @@ def item(name,x,y,w,angle=0):
     frame.paste(im,xy(x-w/2,y-w/2),im)
 
 def shout(x,y,words,sz=60,c=white,limit=1100):
-    family='BarlowCondensed' if words.isupper() else 'Poppins'
-    if family=='BarlowCondensed':sz=round(sz*1.16)
+    family='SpaceGrotesk'
+    if words.isupper():sz=round(sz*1.07)
     sz=min(sz,int(sz*px(limit)/max(1,font(sz,family).getlength(words))))
-    for dy,col in [(5,deep),(0,c)]:
+    for dy,col in [(3,deep),(0,c)]:
         d.text(xy(x,y+dy),words,font=font(sz,family),anchor='mm',fill=col,
-               stroke_width=px(max(3,sz*.071)),stroke_fill=deep)
+               stroke_width=px(max(2,sz*.046)),stroke_fill=deep)
 
 def burst(x,y,t,c=gold):
     for i in range(24):
@@ -582,6 +600,7 @@ def stamp(x,y,s,c,v,sz=53):
     if v<=0:return
     a=min(1,v*5)
     sz=round(sz*(1+.44*(1-a)))
+    sz=min(sz,int(sz*px(555)/max(1,font(sz).getlength(s))))
     w=font(sz).getlength(s)/scale+60
     box(x-w/2-4,y-sz*.74-4,w+8,sz*1.48+8,deep,13)
     box(x-w/2,y-sz*.74,w,sz*1.48,c,11)
@@ -603,7 +622,13 @@ def gesture(age):
     return round(8*ease((age+.05)/.34)*(1-ease((age-.72)/.38)))
 
 def titleline(text):
-    shout(640,57,text,41,paper,1140)
+    f=font(44)
+    half=f.getlength(text)/scale/2
+    for sign in (-1,1):
+        x=640+sign*(half+32)
+        line([(x,58),(x+sign*48,58)],gold,3)
+        oval(x,58,5,5,white)
+    d.text(xy(640,57),text,font=f,anchor='mm',fill=white,stroke_width=px(2),stroke_fill=deep)
 
 def passcard(x,y,s,sub,c=gold,a=1):
     global frame,d
@@ -823,7 +848,7 @@ def render(index,fr):
     age=(fr-at)/fps
     u=max(0,min(1,(fr-at)/dur))
     level=jaws[at][fr-at] if at<=fr<at+dur else 0
-    settings={'hook':8,'gate':5,'book':6,'rag':15,'origin':1,'index':9,'split':9,
+    settings={'hook':8,'gate':5,'book':1,'rag':15,'origin':1,'index':9,'split':9,
               'tags':1,'embed':12,'store':13,'query':8,'cosine':12,'hybrid':15,
               'rank':15,'prompt':11,'answer':8,'missing':10,'danger':14,
               'train':13,'uses':11,'test':11,'recap':3,'bye':3}
@@ -834,7 +859,7 @@ def render(index,fr):
     if k=='index' and j==4 or k=='train' and j in (0,2):bgid=5
     if k=='embed' and j>=2 or k=='danger' and j==1 or k=='answer' and j>=3:bgid=10
     if k=='query' and j in (2,3):bgid=14
-    if k=='recap' and j>3:bgid=7
+    if k=='recap' and j>3:bgid=10
     frame=world(bgid).copy()
     d=ImageDraw.Draw(frame)
     for a in range(18 if bgid in (1,3,4,8,12,15) else 0):
@@ -910,17 +935,27 @@ def render(index,fr):
         choices=captions[at]
         text=next((part for end,part in choices if fr<end),choices[-1][1])
         rows=text.splitlines()
-        w=max(font(36).getlength(r) for r in rows)/scale
-        y=642 if len(rows)>1 else 648
-        h=23+44*len(rows)
-        box(640-w/2-25,y-h/2,w+50,h,deep,17)
+        face=font(35,'Manrope')
+        w=max(190,max(face.getlength(r) for r in rows)/scale)
+        y=640 if len(rows)>1 else 648
+        h=30+44*len(rows)
+        left=640-w/2-30
+        top=y-h/2
+        box(left,top+5,w+60,h,deep,22)
+        box(left,top,w+60,h,'#fbf9ff',22)
         for n,r in enumerate(rows):
-            label(640,y+(n-(len(rows)-1)*.5)*44,r,36,white if who=='O' else '#a6ffea')
-        chip(640,y-h/2-5,'Obscure' if who=='O' else 'Zeno Sensei',gold if who=='O' else teal,18)
+            d.text(xy(640,y+3+(n-(len(rows)-1)*.5)*44),r,font=face,anchor='mm',fill=ink)
+        speaker='Obscure' if who=='O' else 'Zeno Sensei'
+        radius=font(19).getlength(speaker)/scale/2+33
+        box(640-radius,top-23,2*radius,34,plum if who=='O' else '#45229b',17)
+        for a in range(4):
+            amp=3+(level+1)*(1+sin(t*17+a*2))*.8
+            box(652-radius+4*a,top-6-amp,2,amp*2,white,1)
+        label(651,top-6,speaker,19,white)
     # A diagonal page turn between locations, drawn in the existing scene pause.
     if index and fr-start<5:
         x=1550-370*(fr-start)
-        for off,col in [(0,teal),(-44,deep),(-108,gold)]:
+        for off,col in [(0,paper),(-44,plum),(-108,gold)]:
             poly([(x+off-225,0),(x+off,0),(x+off-245,720),(x+off-470,720)],col)
     return frame
 
