@@ -596,16 +596,18 @@ def scene(k,j,u,t,current):
                 x=461+i*358
                 plate(x-150,204,300,216,tile if j==1 and i==int(u>.53) else navy)
                 label(x,242,a,23,teal)
-                if i:label(x,309,'</>',49,gold)
+                if i:sheet(x,309,57,gold)
                 else:sheet(x,311+wave*3,57)
                 label(x,384,b,21)
             foot('Internal knowledge   /   relevant code')
         else:
-            head('OUR EXAMPLE   /   WHERE IS THE CABIN CHECK?')
-            plate(319,207,642,216)
-            for i,a in enumerate(['def cabin_ok(drake, carrier):','    total = drake.kg + carrier.kg','    return carrier.closed and total <= 8']):
-                label(354,253+57*i,a[:int(len(a)*ease(u*4-i))] if j==2 else a,23,[pink,white,teal][i],'lm')
-            foot('Open the source and verify it')
+            head('TRAVEL APP    /    FIND THE WEIGHT CHECK')
+            for i,txt in enumerate(['Tickets','Cabin rules','Meals']):
+                x=410+230*i
+                y=301-24*ease(u*3) if i==1 else 301
+                sheet(x,y,87,teal if i==1 else paper)
+                label(x,y+81,txt,24,teal if i==1 else white)
+            foot('Which file checks the weight?' if j==2 else 'Open the matching file and verify it')
     elif k=='test':
         head('TEST QUESTION   /   WHAT IS THE WEIGHT LIMIT?')
         fail=j<2
@@ -870,7 +872,47 @@ def special(k,j,u,t,age,who,act):
         act('O',222,357,442);act('Z',1055,346,505)
     def fly():
         item('ship',-230+(t*84)%1800,154+18*sin(t*1.6),408)
-    if k=='hook':
+    if k=='ember':
+        if j==0:
+            act('O',254,350,498)
+            item('ship',1220-500*ease(u),126+8*sin(t*2),302)
+            arrive(788,356,317,age,1.65)
+            if age>1.25:stamp(794,515,'EMBER',gold,(age-1.25)*2,38)
+        elif j==1:
+            act('Z',954,339,621)
+            swoop(365,319,373,age,True,'hop',1.3)
+            shout(355,105,'Why a ferry?',46)
+        else:
+            act('O',183,366,377)
+            shout(816,92,'Ember’s flight range',46)
+            for x,txt in [(451,'Desk'),(692,'Fridge'),(1097,'Home')]:
+                oval(x,378,9,9,white)
+                label(x,426,txt,27)
+            v=ease((u-.08)/.41)
+            line([(451,378),(451+241*v,378)],teal,6)
+            for x in range(710,1085,28):line([(x,378),(x+12,378)],muted,3)
+            ember(451+241*v,279-59*sin(pi*v),172,t)
+            if u>.55:
+                item('ship',879,243+5*sin(t*3),247)
+                stamp(896,494,'FERRY REQUIRED',gold,(u-.55)*6,29)
+    elif k=='transfer':
+        pair()
+        if j==0:
+            item('ship',640+390*ease(u),158,299)
+            swoop(648,341,285,age,False,'glide',1.6)
+            shout(640,509,'Your travel app',39)
+        else:
+            shout(640,105,'From ferry to flight',46)
+            v=ease((u-.22)/.28)
+            item('book',604-157*v,292,235)
+            if v>.04:
+                arrow(565,292,565+98*v,292,teal,5)
+                plate(683,226,255,132)
+                label(811,266,'AIRLINE POLICY',21,teal)
+                label(811,316,'Baggage',34)
+            for i,txt in enumerate(['Retrieve','Augment','Generate']):
+                if u>i*.082:label(448+i*192,475,txt,29,[teal,gold,pink][i])
+    elif k=='hook':
         if j==0:
             act('O',326,415,800)
             arrive(889,285,380,age,1.34)
@@ -1014,7 +1056,7 @@ def render(index,fr):
     age=(fr-at)/fps
     u=max(0,min(1,(fr-at)/dur))
     level=jaws[at][fr-at] if at<=fr<at+dur else 0
-    settings={'bags':8,'python':11,'hook':8,'gate':5,'book':1,'rag':15,'origin':1,'index':9,'split':9,
+    settings={'ember':3,'transfer':8,'bags':8,'python':11,'hook':8,'gate':5,'book':1,'rag':15,'origin':1,'index':9,'split':9,
               'tags':1,'embed':12,'store':13,'query':8,'cosine':12,'hybrid':15,
               'rank':15,'prompt':11,'answer':8,'missing':10,'danger':14,
               'train':13,'uses':11,'test':11,'recap':3,'bye':3}
