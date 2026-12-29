@@ -746,7 +746,105 @@ cut={
  'uses':{0:('MEANWHILE…','In the real world','bowl')},
  'test':{3:('IT SAW THE RULE!','Check the answer.','10 ≠ 8')},
 }
+def airport(k,j,u,t,age,act):
+    from baggage import retrieve
+    rules=FARES
+    flex=k=='python' and j>=9
+    fare='Flex' if flex else 'Basic'
+    question= fare+' cabin bags, 6 kg + 2 kg. Am I over?'
+    rule=retrieve(question,rules)
+    active=rules.index(rule)
+    def luggage(x,y,small):
+        w,h=(145,98) if small else (134,165)
+        base='#8955ec' if not small else '#2588aa'
+        oval(x,y+4,w*.64,9,deep)
+        box(x-31,y-h-(20 if small else 48),62,65,deep,9)
+        box(x-24,y-h-(13 if small else 40),48,50,muted,5)
+        if not small:
+            for dx in (-44,44):oval(x+dx,y-4,10,12,deep)
+        box(x-w/2,y-h,w,h-7,deep,19)
+        box(x-w/2+4,y-h+3,w-8,h-16,base,16)
+        if small:box(x-62,y-68,124,49,night,10)
+        else:
+            for dx in (-47,-24,0,24,47): box(x+dx-4,y-h+17,8,h-56,plum,4)
+        box(x-51,y-h/2-27,102,44,white,11)
+        label(x,y-h/2-5,'2 kg' if small else '6 kg',29,ink)
+    if k=='bags' and j<5:
+        shout(640,69,'Would you board?' if j<3 else 'One shared allowance',50)
+        plate(319,128,642,101)
+        label(350,155,'SAMPLE AIRLINE    /    BASIC',18,teal,'lm')
+        label(350,193,'Cabin baggage     7 kg',31,white,'lm')
+        if j>=3:stamp(817,188,'COMBINED',rose,ease(age/.5),24)
+        luggage(502-660*(1-ease(age/.7)) if j==0 else 502,457,False)
+        luggage(777+660*(1-ease((age-1.2)/.8)) if j==0 else 777,457,True)
+        label(640,402,'+',45)
+        box(342,465,596,57,night,17)
+        label(640,494,['Two bags • One ticket','Under the limit?','6 < 7            2 < 7','6 + 2 = 8 kg','8 kg − 7 kg = 1 kg over'][j],32,rose if j>=3 else teal)
+        act('O',156,359,335);act('Z',1121,354,320)
+        return
+    if k=='python' and j>=10:
+        act('O',338,332,505);act('Z',944,323,486)
+        shout(640,77,'Upgrade confirmed' if j==10 else 'Remember the laptop!',48)
+        return
+    code=k=='python'
+    title=('Where does the rule go?','fares.txt','Read the file','Find one matching rule','Hard-code the answer?','Build the prompt','What the model sees','Ask the model','Change one word','Run the same search')[j] if code else ('Find the rule' if j==5 else 'Answer with evidence')
+    shout(640,69,title,46)
+    plate(211,136,858,369,night)
+    def row(n,s,c=white,focus=False):
+        y=241+n*55
+        if focus:box(231,y-24,818,48,'#413172',11)
+        size=29
+        while font(size).getlength(s)>780*scale:size-=1
+        label(252,y,s,size,c,'lm')
+    tag='baggage.py' if code else 'BASIC    /    CABIN'
+    if code and j==1:tag='fares.txt'
+    if code and j==6:tag='print(prompt)'
+    label(251,173,tag,22,gold,'lm')
+    for i,c in enumerate([rose,gold,teal]):oval(977+i*24,173,6,6,c)
+    line([(232,203),(1047,203)],'#52437a',2)
+    if (not code and j==5) or (code and j in [1,3]):
+        listing=code and j==1
+        if not listing:row(0,'rule = retrieve(question, rules)' if code else question,teal)
+        for n,s in enumerate(rules):
+            if u>n*.1:row(n+1,s,gold if n==active and not listing else white,n==active and not listing and u>.45)
+        if u>.52 and not listing:row(4,'Basic    +    cabin    +    bags',teal)
+    elif code and j in [0,4,5,6]:
+        if j==6:
+            row(0,'Use only this rule. Cite its ID.')
+            row(1,'Rule: '+rule,gold,True)
+            row(2,'Question: '+question,teal)
+            if u>.5:row(4,'Ready to send',white)
+        else:
+            row(0,'prompt = f"""Use only this rule. Cite its ID.')
+            row(1,'Rule: {rule}',gold,j==5 and u<.56)
+            row(2,'Question: {question}"""',teal,j==5 and u>=.56)
+            if j==5:
+                row(4,rule if u<.56 else question,gold if u<.56 else teal,True)
+            else:row(4,'Which line belongs here?' if not j else 'Does B1 belong in the code?',gold)
+    elif code and j==2:
+        row(0,'rules = (Path(__file__).with_name("fares.txt")')
+        row(1,'    .read_text(encoding="utf8").splitlines())',gold,True)
+        row(3,'question = (',teal)
+        row(4,'"'+question+'")',teal)
+    elif code and j==8:
+        row(0,question,white)
+        if u>.32:row(2,question.replace('Basic','Flex'),teal,True)
+        if u>.63:row(4,'Same bags. Different fare.',gold)
+    else:
+        row(0,'answer = generate(prompt)' if code and j==7 else question,teal)
+        row(1,rule,gold,True)
+        if u>.21:row(2,'6 kg + 2 kg = 8 kg')
+        if u>.40:
+            row(3,'Example reply',muted)
+            row(4,'You have 2 kg left. [F1]' if flex else "You’re 1 kg over. [B1]",teal if flex else rose,True)
+    act('O',102,402,222);act('Z',1179,403,218)
+
+FARES=Path('fares.txt').read_text(encoding='utf8').splitlines()
+
 def special(k,j,u,t,age,who,act):
+    if k in ('bags','python'):
+        airport(k,j,u,t,age,act)
+        return True
     q=ease(u*1.6)
     A=spring(age/.48)
     def conjure(hand,obj,x,y,w):
@@ -916,7 +1014,7 @@ def render(index,fr):
     age=(fr-at)/fps
     u=max(0,min(1,(fr-at)/dur))
     level=jaws[at][fr-at] if at<=fr<at+dur else 0
-    settings={'hook':8,'gate':5,'book':1,'rag':15,'origin':1,'index':9,'split':9,
+    settings={'bags':8,'python':11,'hook':8,'gate':5,'book':1,'rag':15,'origin':1,'index':9,'split':9,
               'tags':1,'embed':12,'store':13,'query':8,'cosine':12,'hybrid':15,
               'rank':15,'prompt':11,'answer':8,'missing':10,'danger':14,
               'train':13,'uses':11,'test':11,'recap':3,'bye':3}

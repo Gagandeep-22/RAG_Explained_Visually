@@ -104,6 +104,27 @@ OQW Does anyone use this for something slightly more important than my soup?
 ZCJ Morgan Stanley describes an internal assistant that helps financial advisors find answers in company documents. GitHub has described how Copilot Chat retrieves relevant code and documentation.
 OJC So if I ask where our app checks the weight, it could find the actual function and explain it?
 ZCJ Yes. That's our example. I'd still open that file before I let you change anything.
+#bags|At the airport|8
+OQC Okay, take the dragon out of it. Last time I flew, my suitcase weighed six kilos. My laptop bag weighed two.
+ZQJ Try this pretend airline. Your Basic ticket says seven kilos of cabin baggage. Would you walk straight to the gate?
+OJJ Of course. Six is under seven. Two is under seven. I did maths twice.
+ZSC Read the little word on the ticket. Combined.
+OSW Oh. Eight kilos. I'm one over. How do I get a chatbot to catch that?
+ZCJ Give it the fare and both weights. The search finds the Basic cabin rule. Checked luggage and Flex tickets have different limits.
+ZJJ Now put that one line next to your question. The model can add the weights, compare eight with seven, and point you to rule B one.
+#python|Inside baggage.py|11
+OQC Wait. Where exactly do I put that rule in my code?
+ZCJ Start with a text file called fares dot T X T. One policy per line. Give each one an ID so we can check the answer.
+ZCJ Python reads those lines into a list called rules. Here's your question.
+ZCJ For three lines, a keyword search is enough. Our retrieve function looks for Basic, cabin and bags together. Only B one matches.
+OQC So I paste B one into the code every time?
+ZJJ Watch the curly braces. Python fills in rule with the search result, and question with what you asked. That's the augmentation step.
+ZCJ Here's the actual prompt going to the model. You can print it and check which rule made it in.
+ZCJ Now generate sends that prompt to the language model. Here's one possible reply. You're one kilo over, according to B one.
+OQJ What if I change just one word? Make it Flex.
+ZJJ Same code. Search now picks F one. Ten kilos combined. You've got two kilos to spare.
+OJJ I just upgraded my imaginary ticket to avoid paying an imaginary fee.
+ZDW And you still have to pack your real laptop.
 #test|Spot the bug|2
 ZQJ Last test. We need section four. Search returned sections one, two and five. What would you check first?
 OJC Retrieval. Was section four indexed? Was I allowed to see it? Did it rank high enough?

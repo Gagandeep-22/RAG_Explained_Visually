@@ -1,0 +1,3 @@
+B1 | Basic cabin bags share a 7 kg limit.
+B2 | Basic checked bags have a 15 kg limit.
+F1 | Flex cabin bags share a 10 kg limit.

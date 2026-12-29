@@ -27,7 +27,7 @@ After entering the key locally, run
     uv run --env-file environment/.env episode.py --gemini
     Start-Process .\RAG_Final.mp4
 
-This requests Achird and Leda from Gemini with the same model configuration as our Astra project. Confirm model availability and billing for your account first. There are 99 spoken takes. The script caches successful requests in voices and pauses between new takes. A quota error can be resumed with the same command once quota is available. Only spoken lines and voice directions are sent. Do not commit keys, caches or recordings.
+This requests Achird and Leda from Gemini with the same model configuration as our Astra project. Confirm model availability and billing for your account first. There are 118 spoken takes. The script caches successful requests in voices and pauses between new takes. A quota error can be resumed with the same command once quota is available. Only spoken lines and voice directions are sent. Do not commit keys, caches or recordings.
 
 The final is 3840 × 2160, H.264, 24 fps, with motion sampled at 24 fps and an AAC dialogue and effects mix. Diagrams and text render at export resolution. Existing character sprites and scenic backdrops are scaled from raster art. The separate RAG_Final.srt follows the voice durations, with approximate phrase timing. The video also has open captions. Add the clickable YouTube Subscribe element over the central badge in the final eight seconds. Review the final audio, pronunciation and timing before publication.
 
@@ -45,7 +45,7 @@ The hosts use new Blender renders at 48 samples. Obscure is 1024 px square and Z
 
 ## Story
 
-The episode opens at the ticket counter and rewinds to the chatbot answer. The first Flite draft of this edit runs about 9:05 including the eight-second end screen. All 99 takes are keyed separately. Keep your existing voices directory if updating a previous build. Rewritten lines will need new takes.
+The episode opens at the ticket counter and rewinds to the chatbot answer. The first Flite draft of this edit runs about 10:49 including the eight-second end screen. All 118 takes are keyed separately. Keep your existing voices directory if updating a previous build. Rewritten lines will need new takes.
 
 - In episode.py, special() controls the character shots, the cut dictionary selects reaction shots, and scene() draws the worked examples. Times are relative to each take. The quiz pauses follow the wording in dialogue.txt. If the questions change, update the pause tests as well.
 - subtitles.py splits speech into short phrases and searches for quiet frames near the expected breaks. The embedded text and SRT use the same breakpoints. The timings are estimates.
@@ -54,7 +54,7 @@ The episode opens at the ticket counter and rewinds to the chatbot answer. The f
 
 ## Editing
 
-- dialogue.txt holds 23 scenes. Each header gives the scene key, title and environment. The first letter on each line identifies the speaker. The next two letters direct Obscure and Zeno respectively. C is calm, Q questioning, S surprised, J joyful, W wry and D concerned. The listener reacts with a slight delay. Keep cue order in sync with scene() in episode.py.
+- dialogue.txt holds 25 scenes. Each header gives the scene key, title and environment. The first letter on each line identifies the speaker. The next two letters direct Obscure and Zeno respectively. C is calm, Q questioning, S surprised, J joyful, W wry and D concerned. The listener reacts with a slight delay. Keep cue order in sync with scene() in episode.py.
 - performance.py animates fresh renders of the established Blender models from Learn With Obscure's Astra episode. The mouth and eyes are composited separately. speech_motion.py follows speech energy, not phonemes.
 - ember.py builds a new 3D character with Blender 4.3 and renders nine transparent views. Optional regeneration from the project root uses `blender -b -t 6 -P ember.py`. Convert the resulting PNGs to matching WebP filenames at quality 95 before rendering the episode. The ready-to-use views are already in art.
 - The search, scores, documents and examples are teaching illustrations, not a live RAG service. A 6 kg drake plus a 2 kg closed carrier qualifies under the current 8 kg rule. Adding the soup fails the weight test. The hypothetical 7 kg update applies tomorrow.
@@ -65,3 +65,11 @@ The episode opens at the ticket counter and rewinds to the chatbot answer. The f
 - [Azure AI Search overview](https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview) covers chunking, retrieval, ranking, hybrid search and access controls. [AWS grounding and RAG](https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-serverless/grounding-and-rag.html) covers external knowledge and context.
 - [Morgan Stanley case study](https://openai.com/index/morgan-stanley/) describes an internal assistant for financial advisors. [GitHub Copilot Enterprise update](https://github.blog/changelog/2024-03-29-github-copilot-enterprise-march-2024-update/) describes retrieval for code and knowledge bases. The cabin function is an invented illustration.
 - The cosine diagram uses unit directions at 0, 30 and 90 degrees. Cosine of 30 degrees is about 0.866. These are illustrative scores, not probabilities. The embedding map is illustrative too.
+
+## Try the airport scene (07:53 in the offline draft)
+
+Run `uv run baggage.py` to see the exact prompt without making an API request. The fictional policies live in `fares.txt`. Each row is one passage. Change Basic to Flex in the question in baggage.py and rerun. The reference switches from B1 to F1. For 8 kg total, the Basic passenger is 1 kg over and the Flex passenger has 2 kg left.
+
+The tiny retriever expects the exact fare, bag type and word "bags". Use it for the sample questions only. It cannot interpret arbitrary wording or negation. The earlier embedding and ranking scenes illustrate more advanced retrieval. If a rule is ambiguous or absent, the demo asks for clarification. The video uses scripted example answers.
+
+For optional live generation, set CHAT_URL to your trusted provider's full chat completions endpoint, CHAT_MODEL to a supported model and CHAT_KEY to its bearer token in your ignored environment/.env. Run `uv run --env-file environment/.env baggage.py --live`. This sends the prompt to that endpoint and may incur charges. These settings are independent from the episode's Gemini speech settings.
