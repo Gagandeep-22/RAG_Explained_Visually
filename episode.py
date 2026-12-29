@@ -7,7 +7,7 @@ from functools import lru_cache
 from math import sin, cos, pi, ceil
 import hashlib, subprocess as sp, sys, os
 import numpy as np
-from PIL import Image, ImageFont, ImageDraw
+from PIL import Image, ImageFont, ImageDraw, ImageFilter
 from scipy.io import wavfile
 from scipy.signal import resample_poly
 os.chdir(Path(__file__).resolve().parent)
@@ -160,7 +160,7 @@ oval(280,710,600,172,'#dfd2f1')
 for i in range(25): oval(39+i%5*16,138+i//5*16,2,2,'#bda5df')
 sky=gradient(820,360,(26,23,63),(99,64,139))
 def host(side,x,y,w,t,mood,level=0,accent=0):
-    blink=round(t*fps)%(53 if side=='O' else 47)==(32 if side=='O' else 16)
+    blink=blink_frame(side,round(t*fps))
     if side=='Z':y+=6*sin(t*3)-3*min(1,level)-accent*6
     im=sprite(side,mood,level,blink,xy(w,w))
     frame.paste(im,xy(x-w/2,y-w/2),im)
@@ -219,7 +219,8 @@ def world(i):
     veil=Image.new('L',(1,HEIGHT))
     veil.putdata([round(12+188*max(0,1-h/155)+104*min(1,max(0,(h-412)/270))) for h in np.arange(HEIGHT)/scale])
     a.paste(deep,(0,0,WIDTH,HEIGHT),veil.resize(a.size))
-    return a
+    # Leave overscan for a slow camera track behind the foreground action.
+    return a.filter(ImageFilter.GaussianBlur(.72*scale)).resize(xy(1328,747),Image.Resampling.LANCZOS)
 
 @lru_cache(4)
 def atlas(i):
@@ -240,13 +241,29 @@ def contact(w):
     im.putalpha(Image.fromarray(np.uint8(112*np.exp(-4*x*x-4*y*y))))
     return im
 
-def shade(x,y,w):
-    im=contact(round(w))
+@lru_cache(3)
+def glint(i):
+    m=Image.new('RGBA',xy(14,14))
+    pen=ImageDraw.Draw(m)
+    r=1+i*.55
+    pen.ellipse(rect(7-r,7-r,2*r,2*r),fill=(234,220,255,156))
+    return m.filter(ImageFilter.GaussianBlur(px(1+i*.5)))
+
+@lru_cache(32)
+def airborne(w,strength):
+    im=contact(w).copy()
+    im.putalpha(im.getchannel('A').point(lambda a:a*strength/10))
+    return im
+
+def shade(x,y,w,height=0):
+    h=min(1,max(0,height/max(w,1)))
+    w=round(w*(1+.33*h))
+    im=airborne(w,round(10-9*h)) if h else contact(w)
     frame.paste(im,xy(x-w/2,y-w*.0615),im)
 
 def ember(x,y,w,t,mirror=False):
     # Interpolate the two neighboring rendered poses for gentle head movement.
-    phase=(t*10)%24
+    phase=(t*9.2+.65*sin(t*1.84))%24
     i=int(phase)
     a=pose(i+16,w,mirror)
     b=pose((i+1)%24+16,w,mirror)
@@ -255,9 +272,10 @@ def ember(x,y,w,t,mirror=False):
 
 def swoop(x,y,w,age,right=True,mode='glide',duration=1.6):
     # The flight eases into a flare. The hop follows a ballistic path.
+    age=max(0,age)
     u=max(0,min(1,age/duration))
     origin=1280+.47*w if right else -.47*w
-    a=1-(1-u)**2 if mode!='hop' else u
+    a=1-(1-u)**2 if mode!='hop' else u*(1.15-.15*u)
     cx=origin+(x-origin)*a
     if mode=='drop':
         cx=x+(origin-x)*.09*(1-u)
@@ -265,12 +283,15 @@ def swoop(x,y,w,age,right=True,mode='glide',duration=1.6):
     elif mode=='hop':
         lift=4*u*(1-u)*.44*w
     else:
-        lift=(1-u)*(y+.48*w)+.13*w*sin(pi*u*2)
-    shade(cx,y+w*.427,w*.81)
+        lift=(1-u)**1.6*(y+.48*w)+.085*w*sin(pi*u*2)*(1-u)
+    shade(cx,y+w*.427,w*.81,lift)
     if u>=1:
-        ember(x,y,w,age-duration,right)
+        # Brief weight transfer on touchdown, then return to the breathing loop.
+        elapsed=age-duration
+        settle=.012*w*sin(pi*min(1,elapsed/.23))
+        ember(x,y+settle,w,elapsed,right)
         return
-    cy=y-lift+sin(age*3*pi)*8*sin(pi*u)
+    cy=y-lift+sin(age*3*pi)*w*.017*sin(pi*u)
     # End the last complete beat exactly as the landing turn starts.
     settle=min(.33,duration*.45)
     remaining=duration-age
@@ -324,8 +345,10 @@ def arrow(x,y,a,b,c=teal,w=4):
     poly([(a,b),(a-14*dx+7*dy,b-14*dy-7*dx),(a-14*dx-7*dy,b-14*dy+7*dx)],c)
 def dash(x,y,a,b,t,c=teal):
     arrow(x,y,a,b,c,3)
-    q=t%1
-    oval(x+(a-x)*q,y+(b-y)*q,5,5,white)
+    q=ease(t%1)
+    for i in (3,2,1,0):
+        p=max(0,q-.044*i)
+        oval(x+(a-x)*p,y+(b-y)*p,5-i,5-i,c if i else white)
 # Draw the glass display at export resolution once per build.
 def dashboard():
     panel=gradient(776,395,(56,33,118),(28,16,72)).convert('RGBA')
@@ -340,9 +363,16 @@ def dashboard():
         pen.line([xy(703+i*10,34),xy(710+i*10,24)],gold,px(3))
     return panel
 console=dashboard()
+def soft_shadow(im,blur):
+    mask=im.getchannel('A').filter(ImageFilter.GaussianBlur(blur))
+    return mask.point(lambda a:a*.37)
+
+panel_shadow=soft_shadow(console,px(10))
 
 def plate(x,y,w,h,c=navy):
     if w==770:
+        left,top=xy(x-2,y+7)
+        frame.paste(deep,(left,top,left+console.width,top+console.height),panel_shadow)
         frame.paste(console,xy(x-3,y-3),console)
     else:
         box(x-1,y-1,w+2,h+2,'#8567cd',17)
@@ -634,10 +664,18 @@ def prop(name):
 def fixed(name,w):
     return prop(name).resize(xy(w,w),Image.Resampling.LANCZOS)
 
+@lru_cache(18)
+def prop_shade(name,w):
+    return soft_shadow(fixed(name,w),px(max(2,w*.021)))
+
 def item(name,x,y,w,angle=0):
     if w<5:return
     im=fixed(name,round(w))
     if angle:im=im.rotate(angle,Image.Resampling.BICUBIC)
+    if w>62 and name!='ship':
+        mask=soft_shadow(im,px(6)) if angle else prop_shade(name,round(w))
+        left,top=xy(x-w*.49,y-w*.46)
+        frame.paste(deep,(left,top,left+im.width,top+im.height),mask)
     frame.paste(im,xy(x-w/2,y-w/2),im)
 
 def shout(x,y,words,sz=60,c=white,limit=1100):
@@ -664,23 +702,50 @@ def confetti(x,y,t):
 
 def stamp(x,y,s,c,v,sz=53):
     if v<=0:return
-    a=min(1,v*5)
-    sz=round(sz*(1+.44*(1-a)))
+    a=ease(v*4)
+    sz=round(sz*(1+.18*(1-a)))
     sz=min(sz,int(sz*px(555)/max(1,font(sz).getlength(s))))
     w=font(sz).getlength(s)/scale+60
     box(x-w/2-4,y-sz*.74-4,w+8,sz*1.48+8,deep,13)
     box(x-w/2,y-sz*.74,w,sz*1.48,c,11)
     label(x,y,s,sz,deep)
 
+def blink_frame(side,fr):
+    cycle=(fr+(17 if side=='O' else 51))%547
+    for start in ((45,162,225,369,476) if side=='O' else (29,121,262,335,448)):
+        if 0<=cycle-start<5:return (1,2,2,1,0)[cycle-start]
+    return 0
+
 def actor(side,x,y,w,fr,who,moods,level,age,reach=0):
     m=moods[int(side=='Z')]
-    phase=(fr+(41 if side=='O' else 63))%(107 if side=='O' else 97)
-    blink=(1,2,2,1)[phase] if phase<4 else 0
-    floor=y+w*(.438 if side=='O' else .378)
-    if floor<699:shade(x,floor,w*(.9 if side=='O' else .56))
-    if side=='Z':y+=6*sin(fr/fps*2.55)+2*sin(fr/fps*4.3)
-    im=sprite(side,m,level if side==who else 0,blink,xy(w,w),reach)
-    frame.paste(im,xy(x-w/2,y-w/2),im)
+    blink=blink_frame(side,fr)
+    clock=fr/fps
+    speaking=side==who
+    # The listener takes a moment to respond. Keep the laptop and feet planted.
+    reaction=max(0,age-(.06 if speaking else .31))
+    nod=sin(pi*min(1,reaction/.52))**2
+    if m=='S':nod*=-1
+    breath=sin(1.8*clock+.21*sin(.89*clock))
+    floor=y+w*(.438 if side=='O' else .402)
+    if floor<699:shade(x,floor,w*(.89 if side=='O' else .57))
+    im=sprite(side,m,level if speaking else 0,blink,xy(w,w),reach)
+    if side=='Z':
+        y+=w*(.014*breath+.004*sin(clock*3.8)+.018*nod)
+        x+=w*.006*sin(1.22*clock)
+        frame.paste(im,xy(x-w/2,y-w/2),im)
+    else:
+        # Move the upper body at the hoodie, below the chin and above the hands.
+        left,top=xy(x-w/2,y-w/2)
+        shift=px(w*(.0036*breath+.009*nod))
+        if shift:
+            a,b=round(im.height*.57),round(im.height*.68)
+            head=im.crop((0,0,im.width,a))
+            neck=im.crop((0,a,im.width,b)).resize((im.width,b-a-shift),Image.Resampling.BILINEAR)
+            base=im.crop((0,b,im.width,im.height))
+            frame.paste(head,(left,top+shift),head)
+            frame.paste(neck,(left,top+a+shift),neck)
+            frame.paste(base,(left,top+b),base)
+        else:frame.paste(im,(left,top),im)
     if m in 'QS' and .12<age<1.05 and w<670:
         sx=x+(1 if side=='O' else -1)*w*.239
         shout(sx,max(75,y-w*.30-18*sin(pi*age)),'?' if m=='Q' else '!',43,gold)
@@ -872,6 +937,7 @@ def studio(j,u,t,age,act):
         if i>focus and (txt or j in (2,5)):continue
         y=166+i*dy
         if i==focus:
+            if 0<progress<1:progress+=.024*sin(8*pi*progress)
             box(x+1,y-18,1139-x,37,'#312852')
             box(x+1,y-18,4,37,teal)
             if progress<1:s=s[:int(len(s)*max(0,progress))]
@@ -902,10 +968,10 @@ def studio(j,u,t,age,act):
     label(1111,512,'Plain Text    •    UTF-8' if txt else 'Python    •    UTF-8',16,white,'rm')
     if j in (1,2) and u<.34:
         v=ease(u/(.12 if j==1 else .08))
-        pointer(661+(254-661)*v,354+((262 if j==1 else 218)-354)*v,(u-(.12 if j==1 else .08))*8)
+        pointer(661+(254-661)*v,354+((262 if j==1 else 218)-354)*v-37*sin(pi*v),(u-(.12 if j==1 else .08))*8)
     if j in (6,7,9) and u<.33:
         v=ease(u/.11)
-        pointer(854+212*v,331-259*v,(u-.11)*8)
+        pointer(854+212*v-34*sin(pi*v),331-259*v,(u-.11)*8)
     act('O',72,440,164);act('Z',1206,440,163)
 
 def airport(k,j,u,t,age,act):
@@ -1015,7 +1081,7 @@ def special(k,j,u,t,age,who,act):
             if age>1.25:stamp(794,515,'EMBER',gold,(age-1.25)*2,38)
         elif j==1:
             act('Z',954,339,621)
-            swoop(365,319,373,age,True,'hop',1.3)
+            swoop(365,369,314,age,False,'hop',1.18)
             shout(355,105,'Why a ferry?',46)
         else:
             act('O',183,366,377)
@@ -1203,13 +1269,17 @@ def render(index,fr):
     if k=='embed' and j>=2 or k=='danger' and j==1 or k=='answer' and j>=3:bgid=10
     if k=='query' and j in (2,3):bgid=14
     if k=='recap' and j>3:bgid=10
-    frame=world(bgid).copy()
+    # Camera stays locked while reading code and diagrams.
+    drift=1 if k in ('ember','hook','gate','book','recap','transfer','bye','bags','answer') else 0
+    dx,dy=xy(24+drift*21*sin(t*.29+index),13+drift*10*cos(t*.22+index))
+    frame=world(bgid).crop((dx,dy,dx+WIDTH,dy+HEIGHT))
     d=ImageDraw.Draw(frame)
-    for a in range(18 if bgid in (1,3,4,8,12,15) else 0):
+    for a in range(12 if bgid in (1,3,4,8,12,15) and k!="python" else 0):
         x=(a*491+12*t)%1280
         y=539-(a*237+13*t)%490
         r=1+1.1*loop(t*.52+a*.19)
-        oval(x,y,r,r,paper if a%2 else aqua)
+        flare=glint(a%3)
+        frame.paste(flare,xy(x-7,y-7),flare)
     def act(side,x,y,w,reach=0):
         return actor(side,x,y,w,fr,who,moods,level,age,reach)
     # Interrupt a long explanation for a close-up or a worked visual.
@@ -1295,12 +1365,20 @@ def render(index,fr):
             amp=3+(level+1)*(1+sin(t*17+a*2))*.8
             box(652-radius+4*a,top-6-amp,2,amp*2,white,1)
         label(651,top-6,speaker,19,white)
-    # A diagonal page turn between locations, drawn in the existing scene pause.
+    # Dissolve the previous shot into the new scene during the speech pause.
     if index and fr-start<5:
-        x=1690-1820*ease((fr-start)/4)
-        for off,col in [(0,paper),(-44,plum),(-108,gold)]:
-            poly([(x+off-225,0),(x+off,0),(x+off-245,720),(x+off-470,720)],col)
+        prev=prior_frame(index-1,start-1)
+        frame=Image.blend(prev,frame,ease((fr-start+1)/6))
     return frame
+
+@lru_cache(1)
+def prior_frame(index,fr):
+    global frame,d
+    current,pen=frame,d
+    previous=render(index,fr)
+    frame,d=current,pen
+    return previous
+
 
 if args.check:
     for index,(key,_,_,_,lines) in enumerate(scenes):
