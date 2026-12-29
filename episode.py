@@ -748,6 +748,166 @@ cut={
  'uses':{0:('MEANWHILE…','In the real world','bowl')},
  'test':{3:('IT SAW THE RULE!','Check the answer.','10 ≠ 8')},
 }
+@lru_cache(None)
+def editor_face(sz):
+    for path in ('consola.ttf','DejaVuSansMono.ttf','/System/Library/Fonts/Menlo.ttc'):
+        try:return ImageFont.truetype(path,px(sz))
+        except OSError:pass
+    return font(sz)
+
+def studio(j,u,t,age,act):
+    """An animated editor cutaway. All coordinates use the episode's design grid."""
+    import re
+    from baggage import retrieve
+    bg='#151329'; rail='#211e3d'; faint='#a99dcc'; mint='#80f2c4'; lemon='#ffdb94'
+    def mono(x,y,s,c=white,sz=24):
+        face=editor_face(sz)
+        d.text(xy(x,y),s,font=face,anchor='lm',fill=c)
+        return face.getlength(s)/scale
+    def pointer(x,y,click):
+        if 0<click<1:
+            r=8+19*click
+            d.ellipse(rect(x-r,y-r,2*r,2*r),outline=teal,width=px(2))
+        for off,col in [(2,ink),(0,white)]:
+            poly([(x+dx+off,y+dy+off) for dx,dy in [(0,0),(4,27),(10,20),(17,31),(22,28),(15,17),(25,16)]],col)
+    def rich(x,y,s,sz):
+        for token in re.findall(r'"[^"]*"?|\w+|\s+|.',s):
+            color=white
+            if token.startswith('"'):color=mint
+            if token in ('from','import','if','return','def','f'):color=pink
+            if token in ('Path','print','read_text','splitlines','generate','retrieve','with_name'):color=lemon
+            if token in ('question','rule','rules','prompt','answer'):color=teal
+            x+=mono(x,y,token,color,sz)
+        return x
+    txt=(j==1 and u>.12) or (j==2 and u<.08)
+    wide=j<=1 or (j==2 and u<.16)
+    left=138
+    x=left+(191 if wide else 0)
+    top=34
+    box(133,top+4,1014,505,deep,23)
+    box(135,top,1010,500,'#7763ae',22)
+    box(137,36,1006,496,bg,20)
+    box(137,36,1006,55,rail,19)
+    box(137,70,1006,21,rail)
+    for a,c in enumerate([rose,lemon,mint]):oval(165+20*a,63,6,6,c)
+    label(236,63,'Obscure Studio',20,white,'lm')
+    label(645,63,'Travel Assistant   /   demo',19,gold)
+    running=j in (6,7,9) and .08<u<.28
+    box(987,45,134,36,mint if running else '#35435b',12)
+    poly([(1005,55),(1005,71),(1018,63)],ink if running else mint)
+    label(1066,63,'Run',19,ink if running else mint)
+    if wide:
+        box(left,91,190,407,rail)
+        label(158,126,'PROJECT',16,faint,'lm')
+        poly([(155,168),(169,168),(162,176)],faint)
+        label(181,173,'travel',22,white,'lm')
+        for n,file in enumerate(['baggage.py','fares.txt']):
+            y=218+43*n
+            if n==int(txt):box(145,y-18,175,37,'#4d397c',7)
+            box(170,y-7,10,14,mint if n else lemon,2)
+            label(192,y,file,19,white,'lm')
+    for n,file in enumerate(['baggage.py','fares.txt']):
+        tx=x+184*n
+        box(tx,91,183,44,bg if n==int(txt) else rail)
+        if n==int(txt):box(tx,91,183,3,mint if n else lemon)
+        label(tx+19,114,file,20,white if n==int(txt) else faint,'lm')
+        label(tx+161,114,'×',18,faint)
+    box(x+368,91,1142-x-368,44,rail)
+    flex=j>=9 or (j==8 and u>.52)
+    fare='Flex' if flex else 'Basic'
+    q=fare+' cabin bags, 6 kg + 2 kg. Am I over?'
+    rule=retrieve(q,FARES)
+    qline='question = "'+q+'"'
+    load=['from pathlib import Path','','file = Path(__file__).with_name("fares.txt")','rules = file.read_text().splitlines()', '',qline]
+    get='rule = retrieve(question, rules)'
+    fmt=['prompt = f"""Use only this rule. Cite its ID.', 'Rule: {rule}', 'Question: {question}"""','print(prompt)']
+    send=['answer = generate(prompt)','print(answer)']
+    terminal=0
+    result=[]
+    caption='TERMINAL'
+    if txt:
+        rows=FARES
+        focus=min(2,int(max(0,u-.12)*4.3)) if j==1 else 2
+        progress=(u-.12)*4.3-focus if j==1 else 1
+    elif j<2:
+        rows=['from pathlib import Path','','# Where does the policy go?']
+        focus=2;progress=1
+    elif j==2:
+        rows=load
+        focus=2 if u<.33 else 3 if u<.63 else 5
+        progress=(u-.08)/.21 if focus==2 else (u-.33)/.2 if focus==3 else (u-.63)/.28
+    elif j in (3,4):
+        rows=[qline,get]
+        focus=1;progress=u*4 if j==3 else 1
+        terminal=3
+        caption='DEBUG    /    LOCAL VARIABLES'
+        result=['keys    Basic   •   cabin   •   bags','rule    '+rule]
+    elif j==5:
+        rows=[get,'']+fmt
+        focus=2 if u<.19 else 3 if u<.55 else 4 if u<.86 else 5
+        progress=(u-[0,0,0,.19,.55,.86][focus])*9
+        terminal=1
+        result=[rule if u<.55 else q]
+        caption='VALUE    /    '+('rule' if u<.55 else 'question')
+    elif j==6:
+        rows=fmt
+        focus=3;progress=1
+        terminal=3
+        caption='TERMINAL    /    python baggage.py'
+        result=['Use only this rule. Cite its ID.', 'Rule: '+rule,'Question: '+q]
+    else:
+        rows=[qline,get,'prompt = f""" … """']+send
+        focus=0 if j==8 else 3 if u<.45 else 4
+        progress=1
+        if j==8 and .52<u<.78:
+            rows[0]='question = "'+'Flex'[:int((u-.52)*19)]+q[4:]+'"'
+        terminal=3
+        caption='TERMINAL    /    SIMULATED MODEL REPLY'
+        result=['$ python baggage.py --live',rule,'[F1] 2 kg left.' if flex else '[B1] 1 kg over.']
+        if j==8:result=['Edit the fare, then run again.']
+    sz=24 if wide else 26
+    start=x+65
+    dy=35 if j>=7 else 40 if j==5 else 41
+    for i,s in enumerate(rows):
+        if i>focus and (txt or j in (2,5)):continue
+        y=166+i*dy
+        if i==focus:
+            box(x+1,y-18,1139-x,37,'#312852')
+            box(x+1,y-18,4,37,teal)
+            if progress<1:s=s[:int(len(s)*max(0,progress))]
+        mono(x+20,y,str(i+1),faint,18)
+        if j>=7 and i==2:
+            poly([(x+45,y-6),(x+45,y+6),(x+53,y)],gold)
+            label(x+419,y,'folded',17,faint,'lm')
+        if j==8 and i==0 and .19<u<.52:
+            box(start+editor_face(26).getlength('question = "')/scale,y-16,editor_face(26).getlength("Basic")/scale,33,'#8353cf',4)
+        end=start+mono(start,y,s,mint if i!=1 else lemon,sz) if txt else rich(start,y,s,sz)
+        if i==focus and (progress<1 or int(t*3)%2==0):
+            box(end+2,y-13,2,28,mint)
+    if terminal:
+        y=498-(53+terminal*36)
+        box(138,y,1004,498-y,'#0f1022')
+        box(138,y,1004,2,'#65588d')
+        label(168,y+22,caption,17,gold,'lm')
+        for n,s in enumerate(result):
+            delay=0 if j in (4,5,8) else [.13,.34,.55][n]
+            if j==3 and n==1:delay=.65
+            if u>=delay:
+                col=teal if n==0 else lemon if n==1 else mint
+                if j==6:col=[white,lemon,teal][n]
+                if j==5:col=lemon if u<.55 else teal
+                mono(170,y+54+36*n,s,col,25)
+    box(139,497,1002,31,'#51349e',10)
+    label(166,512,'main    /    travel',16,white,'lm')
+    label(1111,512,'Plain Text    •    UTF-8' if txt else 'Python    •    UTF-8',16,white,'rm')
+    if j in (1,2) and u<.34:
+        v=ease(u/(.12 if j==1 else .08))
+        pointer(661+(254-661)*v,354+((262 if j==1 else 218)-354)*v,(u-(.12 if j==1 else .08))*8)
+    if j in (6,7,9) and u<.33:
+        v=ease(u/.11)
+        pointer(854+212*v,331-259*v,(u-.11)*8)
+    act('O',72,440,164);act('Z',1206,440,163)
+
 def airport(k,j,u,t,age,act):
     from baggage import retrieve
     rules=FARES
@@ -788,8 +948,10 @@ def airport(k,j,u,t,age,act):
         act('O',338,332,505);act('Z',944,323,486)
         shout(640,77,'Upgrade confirmed' if j==10 else 'Remember the laptop!',48)
         return
-    code=k=='python'
-    title=('Where does the rule go?','fares.txt','Read the file','Find one matching rule','Hard-code the answer?','Build the prompt','What the model sees','Ask the model','Change one word','Run the same search')[j] if code else ('Find the rule' if j==5 else 'Answer with evidence')
+    if k=='python':
+        studio(j,u,t,age,act)
+        return
+    title='Find the rule' if j==5 else 'Answer with evidence'
     shout(640,69,title,46)
     plate(211,136,858,369,night)
     def row(n,s,c=white,focus=False):
@@ -798,47 +960,20 @@ def airport(k,j,u,t,age,act):
         size=29
         while font(size).getlength(s)>780*scale:size-=1
         label(252,y,s,size,c,'lm')
-    tag='baggage.py' if code else 'BASIC    /    CABIN'
-    if code and j==1:tag='fares.txt'
-    if code and j==6:tag='print(prompt)'
-    label(251,173,tag,22,gold,'lm')
+    label(251,173,'BASIC    /    CABIN',22,gold,'lm')
     for i,c in enumerate([rose,gold,teal]):oval(977+i*24,173,6,6,c)
     line([(232,203),(1047,203)],'#52437a',2)
-    if (not code and j==5) or (code and j in [1,3]):
-        listing=code and j==1
-        if not listing:row(0,'rule = retrieve(question, rules)' if code else question,teal)
+    row(0,question,teal)
+    if j==5:
         for n,s in enumerate(rules):
-            if u>n*.1:row(n+1,s,gold if n==active and not listing else white,n==active and not listing and u>.45)
-        if u>.52 and not listing:row(4,'Basic    +    cabin    +    bags',teal)
-    elif code and j in [0,4,5,6]:
-        if j==6:
-            row(0,'Use only this rule. Cite its ID.')
-            row(1,'Rule: '+rule,gold,True)
-            row(2,'Question: '+question,teal)
-            if u>.5:row(4,'Ready to send',white)
-        else:
-            row(0,'prompt = f"""Use only this rule. Cite its ID.')
-            row(1,'Rule: {rule}',gold,j==5 and u<.56)
-            row(2,'Question: {question}"""',teal,j==5 and u>=.56)
-            if j==5:
-                row(4,rule if u<.56 else question,gold if u<.56 else teal,True)
-            else:row(4,'Which line belongs here?' if not j else 'Does B1 belong in the code?',gold)
-    elif code and j==2:
-        row(0,'rules = (Path(__file__).with_name("fares.txt")')
-        row(1,'    .read_text(encoding="utf8").splitlines())',gold,True)
-        row(3,'question = (',teal)
-        row(4,'"'+question+'")',teal)
-    elif code and j==8:
-        row(0,question,white)
-        if u>.32:row(2,question.replace('Basic','Flex'),teal,True)
-        if u>.63:row(4,'Same bags. Different fare.',gold)
+            if u>n*.1:row(n+1,s,gold if n==active else white,n==active and u>.45)
+        if u>.52:row(4,'Basic    +    cabin    +    bags',teal)
     else:
-        row(0,'answer = generate(prompt)' if code and j==7 else question,teal)
         row(1,rule,gold,True)
         if u>.21:row(2,'6 kg + 2 kg = 8 kg')
         if u>.40:
             row(3,'Example reply',muted)
-            row(4,'You have 2 kg left. [F1]' if flex else "You’re 1 kg over. [B1]",teal if flex else rose,True)
+            row(4,"You’re 1 kg over. [B1]",rose,True)
     act('O',102,402,222);act('Z',1179,403,218)
 
 FARES=Path('fares.txt').read_text(encoding='utf8').splitlines()
