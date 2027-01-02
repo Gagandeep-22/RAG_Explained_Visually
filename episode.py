@@ -95,7 +95,7 @@ for row in Path('dialogue.txt').read_text(encoding='utf8').splitlines():
         jaws[f]=openings(clip,N)
         dur=ceil(len(clip)/N)
         lines.append((f,dur,who,line,actors[1:]))
-        f+=dur+(60 if line.endswith(('Let him through?', 'check first?','cut this one?')) else 6)
+        f+=dur+6  # Standard dialogue transition, including Zeno’s questions.
 card_start=f
 print('subscribe',round(f/fps,1))
 f+=8*fps
@@ -1342,8 +1342,6 @@ def render(index,fr):
         if opening and age<.83:
             line([(1030+256*(1-pull),hand[1]),hand],gold,6)
             oval(*hand,8,8,gold)
-        if k in ('split','answer','test') and j==0 and fr>=at+dur:
-            stamp(640,464,str(max(1,ceil(2.5-(fr-at-dur)/fps))),gold,1,47)
     if fr>=at:
         choices=captions[at]
         text=next((part for end,part in choices if fr<end),choices[-1][1])
